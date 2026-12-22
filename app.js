@@ -92,6 +92,9 @@ $('views').onclick = () => {
   showBar();
 };
 
+addEventListener('error', e => note('Error: ' + e.message));
+addEventListener('unhandledrejection', e => note('Error: ' + (e.reason?.message || e.reason)));
+
 // ---------- Camera and tracking ----------
 let delegate = 'GPU';
 async function loadTracker() {
@@ -159,11 +162,11 @@ function track(now) {
   let hand;
   const started = performance.now();
   try { hand = landmarker.detectForVideo(video, now).landmarks?.[0]; }
-  catch (err) { console.error(err); return; }
+  catch (err) { console.error(err); note(`Tracking error (${delegate}): ${String(err.message).slice(0, 140)}`); return; }
   frames++;
   busy += performance.now() - started;
   if (now - since > 1000) {
-    $('fps').textContent = Math.round(frames * 1000 / (now - since)) + ` fps · ${Math.round(busy / frames)} ms · ${delegate}`;
+    $('fps').textContent = Math.round(frames * 1000 / (now - since)) + ` fps · ${Math.round(busy / frames)} ms · ${delegate} · ${hand ? 'hand seen' : 'no hand'}`;
     frames = busy = 0; since = now;
   }
   if (!hand) {

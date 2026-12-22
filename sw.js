@@ -1,4 +1,4 @@
-const CACHE = 'gvision-stage2';
+const CACHE = 'gvision-stage2-1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
@@ -7,7 +7,9 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const res = await fetch(e.request);
+      // skip the browser's HTTP cache for our own files, so old and new never mix
+      const own = new URL(e.request.url).origin === location.origin;
+      const res = await fetch(e.request, own ? { cache: 'no-cache' } : {});
       if (res.ok) cache.put(e.request, res.clone());
       return res;
     } catch (err) {
