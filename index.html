@@ -24,6 +24,12 @@ button{font:inherit;color:#fff;cursor:pointer}
 #bar{bottom:12px;display:flex;gap:6px;padding:8px;width:max-content;max-width:98vw;flex-wrap:wrap;justify-content:center;align-items:center}
 #bar button{min-width:48px;min-height:48px;padding:0 14px;border:0;border-radius:18px;background:#ffffff26}
 #fps{font-size:14px;padding:0 6px}
+.orb{position:absolute;left:0;top:0;width:28%;aspect-ratio:1;margin:-14% 0 0 -14%;display:grid;place-items:center;border-radius:50%;transition:scale .2s,opacity .2s,background .2s}
+.orb.hidden{opacity:0;scale:.9}
+.orb.chosen{background:#4db8ff99}
+.orb.hover{scale:1.1;background:#ffffff59}
+.orb.pinch{scale:.94;background:#ffffff73}
+.orb.chosen.hover,.orb.chosen.pinch{background:#70c8ffbb}
 .hide{opacity:0;visibility:hidden;scale:.95}
 </style>
 </head>

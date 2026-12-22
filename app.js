@@ -1,3 +1,5 @@
+import * as gestures from './gestures.js';
+
 const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const $ = id => document.getElementById(id);
@@ -31,12 +33,12 @@ function buildViews() {
     half.className = 'half';
     half.style.left = prefs.mono ? '0' : `${i * 50}%`;
     half.style.width = prefs.mono ? '100%' : '50%';
-    half.innerHTML = '<div class="eye"><video autoplay muted playsinline></video><i class="dot"></i><i class="dot"></i></div>';
+    half.innerHTML = '<div class="eye"><video autoplay muted playsinline></video><div class="orb glass hidden">Drag me</div><i class="dot"></i><i class="dot"></i></div>';
     root.append(half);
     const video = half.querySelector('video');
     video.srcObject = stream;
     video.play().catch(() => {});
-    return { half, box: half.firstChild, video, dots: [...half.querySelectorAll('.dot')], side: i };
+    return { half, box: half.firstChild, orb: half.querySelector('.orb'), video, dots: [...half.querySelectorAll('.dot')], side: i };
   });
   layout();
 }
@@ -49,6 +51,7 @@ function layout() {
     const shift = prefs.mono ? 0 : (e.side ? 1 : -1) * prefs.gap / 2;
     Object.assign(e.box.style, { width: e.w + 'px', height: e.h + 'px', left: (W - e.w) / 2 + shift + 'px', top: (H - e.h) / 2 + 'px' });
   }
+  gestures.render(eyes);
 }
 addEventListener('resize', layout);
 
@@ -76,16 +79,28 @@ $('bar').onclick = ev => {
   try { localStorage.setItem('gv-view', JSON.stringify(prefs)); } catch {}
   a === 'mode' ? buildViews() : layout();
 };
-$('views').onclick = () => stream && showBar();
+async function goFullscreen() {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await screen.orientation.lock('landscape');
+  } catch {}
+}
+$('views').onclick = () => {
+  if (!stream) return;
+  goFullscreen();
+  gestures.unlockSound();
+  showBar();
+};
 
 // ---------- Camera and tracking ----------
+let delegate = 'GPU';
 async function loadTracker() {
   const { FilesetResolver, HandLandmarker } = await import(CDN + '/vision_bundle.mjs');
   const files = await FilesetResolver.forVisionTasks(CDN + '/wasm');
   const make = delegate => HandLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 1
   });
-  return make('GPU').catch(() => make('CPU'));
+  return make('GPU').catch(() => { delegate = 'CPU'; return make('CPU'); });
 }
 let trackerPromise = loadTracker();
 trackerPromise.catch(() => {});
@@ -93,7 +108,7 @@ trackerPromise.catch(() => {});
 async function startCamera() {
   stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } }
   });
   buildViews();
 }
@@ -102,10 +117,8 @@ async function keepAwake() { try { await navigator.wakeLock.request('screen'); }
 
 $('enter').onclick = async () => {
   $('enter').classList.add('hide');
-  try {
-    await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
-    await screen.orientation.lock('landscape');
-  } catch {}
+  gestures.unlockSound();
+  await goFullscreen();
   try { await startCamera(); }
   catch (err) {
     console.error(err);
@@ -118,7 +131,7 @@ $('enter').onclick = async () => {
   note('Loading hand tracking…');
   try {
     landmarker = await trackerPromise;
-    note('');
+    note(gestures.needsIntro() ? 'Pinch to begin.' : '');
     requestAnimationFrame(track);
   } catch (err) {
     console.error(err);
@@ -136,7 +149,7 @@ document.addEventListener('visibilitychange', async () => {
 // thumb tip = landmark 4, index tip = landmark 8
 const TIPS = [4, 8];
 const filters = TIPS.map(() => [new OneEuro(), new OneEuro()]);
-let lastFrame = -1, lastSeen = 0, frames = 0, since = performance.now();
+let lastFrame = -1, lastSeen = 0, frames = 0, busy = 0, since = performance.now();
 
 function track(now) {
   requestAnimationFrame(track);
@@ -144,16 +157,19 @@ function track(now) {
   if (!video || video.readyState < 2 || video.currentTime === lastFrame) return;
   lastFrame = video.currentTime;
   let hand;
+  const started = performance.now();
   try { hand = landmarker.detectForVideo(video, now).landmarks?.[0]; }
   catch (err) { console.error(err); return; }
   frames++;
+  busy += performance.now() - started;
   if (now - since > 1000) {
-    $('fps').textContent = Math.round(frames * 1000 / (now - since)) + ' fps';
-    frames = 0; since = now;
+    $('fps').textContent = Math.round(frames * 1000 / (now - since)) + ` fps · ${Math.round(busy / frames)} ms · ${delegate}`;
+    frames = busy = 0; since = now;
   }
   if (!hand) {
     if (now - lastSeen > 200) {
       filters.flat().forEach(f => f.reset());
+      gestures.drop(eyes);
       eyes.forEach(e => e.dots.forEach(d => d.classList.remove('on')));
     }
     return;
@@ -170,6 +186,19 @@ function track(now) {
       e.dots[i].classList.add('on');
     });
   }
+
+  // fingertips as fractions of the eye view (both eyes are the same size)
+  const e = eyes[0];
+  const scale = Math.max(e.w / vw, e.h / vh);
+  const view = p => ({ x: ((e.w - vw * scale) / 2 + p.x * vw * scale) / e.w, y: ((e.h - vh * scale) / 2 + p.y * vh * scale) / e.h });
+  const [thumb, index] = points.map(view);
+  const gap = (a, b) => Math.hypot((hand[a].x - hand[b].x) * vw, (hand[a].y - hand[b].y) * vh);
+  gestures.update({
+    pointer: index,
+    mid: { x: (thumb.x + index.x) / 2, y: (thumb.y + index.y) / 2 },
+    ratio: gap(4, 8) / gap(0, 9), // unfiltered, so pinches register quickly
+    now
+  }, eyes, () => note(''));
 }
 
 navigator.serviceWorker?.register('sw.js').catch(console.error);
