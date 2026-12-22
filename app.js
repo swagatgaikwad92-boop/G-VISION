@@ -171,8 +171,8 @@ document.addEventListener('visibilitychange', async () => {
   eyes.forEach(e => e.video.play().catch(() => {}));
 });
 
-// TEMPORARY open-palm readout, one copy per eye. Remove once the menu works.
-function debug(lines) {
+// TEMPORARY readout for the fingertips-together gesture
+function debug(text) {
   for (const e of eyes) {
     let box = e.box.querySelector('.debug');
     if (!box) {
@@ -180,7 +180,7 @@ function debug(lines) {
       box.className = 'debug glass';
       e.box.append(box);
     }
-    box.textContent = ['build 3.1', ...lines, `hold ${Math.round(menu.held() * 100)}%`].join('\n');
+    box.textContent = 'build 3.2 · ' + text;
   }
 }
 
@@ -206,7 +206,7 @@ function track(now) {
     frames = busy = 0; since = now;
   }
   if (!hand) {
-    debug(['no hand']);
+    debug('no hand');
     if (now - lastSeen > 200) {
       filters.flat().forEach(f => f.reset());
       gestures.drop();
@@ -240,20 +240,14 @@ function track(now) {
   const c = { x: 0, y: 0 };
   TIPS.forEach(i => { c.x += hand[i].x / 5; c.y += hand[i].y / 5; });
   const fromC = i => Math.hypot((hand[i].x - c.x) * vw, (hand[i].y - c.y) * vh) / unit;
-  const bunched = TIPS.every(i => fromC(i) < 0.3) && fromC(0) > 1.2;
-  // open palm: four fingers straight, thumb held out, not pinching
-  const checks = [['index', gap(0, 8) / gap(0, 6), 1.15], ['middle', gap(0, 12) / gap(0, 10), 1.15],
-    ['ring', gap(0, 16) / gap(0, 14), 1.15], ['little', gap(0, 20) / gap(0, 18), 1.15],
-    ['thumb out', gap(4, 5) / unit, 0.45], ['not pinching', gap(4, 8) / gap(0, 9), 0.42]];
-  const open = checks.every(([, value, min]) => value > min);
-  const menuBusy = menu.update({ pointer: index, palmAt: view(hand[9]), ratio: gap(4, 8) / gap(0, 9), open, now }, eyes, act, gestures.click);
+  const spread = Math.max(...TIPS.map(fromC));
+  const bunched = spread < 0.4 && fromC(0) > 1.1;
+  const menuBusy = menu.update({ pointer: index, palmAt: view(hand[9]), ratio: gap(4, 8) / gap(0, 9), bunched, now }, eyes, act, gestures.click);
   if (!eyes.length) return; // Exit was chosen
-  debug(checks.map(([name, v, min]) => `${v > min ? '✓' : '✗'} ${name} ${v.toFixed(2)} (needs ${min})`));
-  if (menuBusy) gestures.drop();
+  debug(`together ${spread.toFixed(2)} (under 0.40) · reach ${fromC(0).toFixed(2)} (over 1.10)`);
+  if (menuBusy || bunched) gestures.drop();
   else gestures.update({
     palm: unit,
-    bunched,
-    centre: view(c),
     pointer: index,
     mid: { x: (thumb.x + index.x) / 2, y: (thumb.y + index.y) / 2 },
     ratio: gap(4, 8) / gap(0, 9), // unfiltered, so pinches register quickly

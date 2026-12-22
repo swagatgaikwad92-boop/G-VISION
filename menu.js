@@ -1,12 +1,11 @@
-// Open palm for 1 second opens a round menu. Point to hover, quick pinch to select.
+// All five fingertips together opens a round menu. Point to hover, quick pinch to select.
 const MENUS = {
   main: ['YouTube', 'Paint', 'Recenter', 'Settings', 'Exit'],
   settings: ['One / two eyes', 'Smaller', 'Bigger', 'Closer', 'Apart', 'Back']
 };
 let page = null, centre = { x: .5, y: .5 }, since = 0, latched = false, progress = 0;
 let hover = null, pressed = null, pressedAt = 0, pinched = false, armed = false;
-let lastOpen = 0;
-export const held = () => progress;
+let lastBunch = 0;
 
 export function close() { page = null; hover = pressed = null; since = progress = 0; pinched = armed = false; }
 export function lost() { since = progress = 0; pressed = hover = null; pinched = armed = false; }
@@ -24,13 +23,13 @@ export function render(eyes) {
       layer.dataset.page = page;
     }
     layer.classList.toggle('open', !!page);
-    const m = Math.min(e.w, e.h), size = m * .23, n = layer.children.length;
+    const m = Math.min(e.w, e.h), size = m * .15, n = layer.children.length;
     [...layer.children].forEach((el, i) => {
       const a = (i / n) * 2 * Math.PI - Math.PI / 2;
       Object.assign(el.style, {
-        width: size + 'px', height: size + 'px', fontSize: size * .17 + 'px',
-        left: centre.x * e.w + Math.cos(a) * m * .31 - size / 2 + 'px',
-        top: centre.y * e.h + Math.sin(a) * m * .31 - size / 2 + 'px'
+        width: size + 'px', height: size + 'px', fontSize: size * .19 + 'px',
+        left: centre.x * e.w + Math.cos(a) * m * .23 - size / 2 + 'px',
+        top: centre.y * e.h + Math.sin(a) * m * .23 - size / 2 + 'px'
       });
       el.classList.toggle('hover', hover === i && pressed === null);
       el.classList.toggle('pinch', pressed === i);
@@ -45,23 +44,22 @@ export function render(eyes) {
 }
 
 // returns true while the menu is using the hand
-export function update({ pointer, palmAt, ratio, open, now }, eyes, act, click) {
+export function update({ pointer, palmAt, ratio, bunched, now }, eyes, act, click) {
   // ignore tracking flickers shorter than 250 ms
-  if (open) lastOpen = now;
-  else if (now - lastOpen > 250) { since = progress = 0; latched = false; }
-  // an open hand that is pointing at a button must not close the menu
-  if (page && hover !== null) since = progress = 0;
-  else if (open && !latched) {
+  if (bunched) lastBunch = now;
+  else if (now - lastBunch > 250) { since = progress = 0; latched = false; }
+  if (bunched) { pinched = armed = false; pressed = hover = null; } // bunching is not a pinch
+  if (bunched && !latched) {
     since ||= now;
-    progress = Math.min(1, (now - since) / 1000);
+    progress = Math.min(1, (now - since) / 500);
     if (!page) centre = { x: Math.min(.65, Math.max(.35, palmAt.x)), y: .5 };
     if (progress === 1) {
       latched = true; progress = since = 0; click(700);
-      page = page ? null : 'main';   // open palm again to close
+      page = page ? null : 'main';   // bunch again to close
     }
   }
-  if (page) {
-    const e = eyes[0], r = Math.min(e.w, e.h) * .13;
+  if (page && !bunched) {
+    const e = eyes[0], r = Math.min(e.w, e.h) * .1;
     const items = e.box.querySelectorAll('.menu .item');
     const over = [...items].findIndex(el => Math.hypot(
       pointer.x * e.w - el.offsetLeft - el.offsetWidth / 2,

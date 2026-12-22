@@ -1,18 +1,18 @@
-// One object: pinch, drag, push/pull, throw, summon, and direction lock.
+// One object: pinch, drag, push/pull, throw, and direction lock.
 const PINCH_START = 0.25, PINCH_END = 0.42;  // pinch gap / hand size
 const HFOV = 68;          // camera width in degrees. Object overshoots when you turn? Raise. Lags behind? Lower.
 const FRICTION = 3.5;     // higher = shorter slide
-const SUMMON_MS = 400;
 
 let pos = { x: 0.5, y: 0.45 }, size = 1, begun = false;
 try {
   const s = JSON.parse(localStorage.getItem('gv-orb2'));
   if (s) ({ pos, size } = s);
+  size = Math.min(size, 1.4);
   begun = !!localStorage.getItem('gv-begun');
 } catch {}
 
 let pinched = false, armed = false, openFrames = 0, hover = false, grab = null, chosen = false;
-let vel = null, dir = null, axes = null, bunchSince = 0, behind = false, last = 0, audio;
+let vel = null, dir = null, axes = null, behind = false, last = 0, audio;
 
 const put = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const save = () => put('gv-orb2', JSON.stringify({ pos: { x: clamp(pos.x), y: clamp(pos.y) }, size }));
@@ -81,8 +81,8 @@ export function render(eyes) {
   for (const e of eyes) {
     const o = e.orb;
     o.style.translate = `${pos.x * e.w}px ${pos.y * e.h}px`;
-    o.style.width = 28 * size + '%';
-    o.style.margin = `${-14 * size}% 0 0 ${-14 * size}%`;
+    o.style.width = 16 * size + '%';
+    o.style.margin = `${-8 * size}% 0 0 ${-8 * size}%`;
     o.classList.toggle('hidden', !begun || behind);
     o.classList.toggle('hover', hover && !pinched);
     o.classList.toggle('pinch', !!grab);
@@ -92,19 +92,7 @@ export function render(eyes) {
 
 const hit = (p, e) => !behind && Math.hypot((p.x - pos.x) * e.w, (p.y - pos.y) * e.h) < e.orb.offsetWidth / 2 + 12;
 
-export function update({ pointer, mid, ratio, palm, bunched, centre, now }, eyes, onBegin) {
-  // all five fingertips together: takes priority over pinch
-  if (bunched && begun) {
-    bunchSince ||= now;
-    grab = vel = null; pinched = armed = hover = false;
-    if (now - bunchSince > SUMMON_MS) {
-      if (bunchSince > 0 && !eyes[0].orb.classList.contains('pinch')) click(520);
-      pos = { ...centre }; behind = false; dir = null; grab = { summon: true };
-    }
-    return;
-  }
-  if (bunchSince) { bunchSince = 0; grab = null; save(); }
-
+export function update({ pointer, mid, ratio, palm, now }, eyes, onBegin) {
   let started = false, ended = false;
   if (!pinched) {
     if (ratio > PINCH_END) armed = true;
@@ -124,14 +112,14 @@ export function update({ pointer, mid, ratio, palm, bunched, centre, now }, eyes
   }
   if (!pinched && !ended) hover = hit(pointer, eyes[0]);
 
-  if (grab && !grab.summon && pinched && openFrames === 0) {
+  if (grab && pinched && openFrames === 0) {
     const dx = mid.x - grab.from.x, dy = mid.y - grab.from.y, depth = palm / grab.palm;
     if (!grab.dragging && (Math.hypot(dx, dy) > 0.03 || Math.abs(depth - 1) > 0.15)) {
       Object.assign(grab, { dragging: true, from: mid, palm });
     } else if (grab.dragging) {
       pos = { x: clamp(grab.orb.x + dx), y: clamp(grab.orb.y + dy) };
       // hand away from you looks smaller, so the object goes farther
-      size += (clamp(grab.size * depth ** 1.5, 0.4, 2.2) - size) * 0.35;
+      size += (clamp(grab.size * depth ** 1.5, 0.5, 1.4) - size) * 0.35;
       grab.trail = [...grab.trail.filter(p => now - p.t < 180), { ...pos, t: now }];
     }
   }
@@ -150,7 +138,7 @@ export function update({ pointer, mid, ratio, palm, bunched, centre, now }, eyes
 
 export function drop() {
   if (grab) save();
-  grab = null; bunchSince = 0; pinched = armed = hover = false;
+  grab = null; pinched = armed = hover = false;
 }
 
 export { click };
