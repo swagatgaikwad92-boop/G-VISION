@@ -1,4 +1,5 @@
 import * as gestures from './gestures.js';
+import * as menu from './menu.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -52,6 +53,7 @@ function layout() {
     Object.assign(e.box.style, { width: e.w + 'px', height: e.h + 'px', left: (W - e.w) / 2 + shift + 'px', top: (H - e.h) / 2 + 'px' });
   }
   gestures.render(eyes);
+  menu.render(eyes);
 }
 addEventListener('resize', layout);
 
@@ -69,16 +71,36 @@ function showBar() {
   barTimer = setTimeout(() => $('bar').classList.add('hide'), 5000);
 }
 $('bar').onclick = ev => {
-  const a = ev.target.dataset.a;
   showBar();
-  if (!a) return;
+  if (ev.target.dataset.a) adjust(ev.target.dataset.a);
+};
+function adjust(a) {
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   if (a === 'mode') prefs.mono = !prefs.mono;
   if (a.startsWith('size')) prefs.size = clamp(prefs.size + (a.endsWith('+') ? .04 : -.04), .6, 1);
   if (a.startsWith('gap')) prefs.gap = clamp(prefs.gap + (a.endsWith('+') ? 8 : -8), -200, 200);
   try { localStorage.setItem('gv-view', JSON.stringify(prefs)); } catch {}
   a === 'mode' ? buildViews() : layout();
-};
+}
+
+const VIEW = { 'One / two eyes': 'mode', Smaller: 'size-', Bigger: 'size+', Closer: 'gap-', Apart: 'gap+' };
+function act(name) {
+  if (VIEW[name]) adjust(VIEW[name]);
+  else if (name === 'Recenter') gestures.recenter();
+  else if (name === 'Exit') exit();
+  else note(`${name} arrives in a later stage.`, 2500);
+}
+function exit() {
+  menu.close();
+  gestures.drop();
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null; eyes = [];
+  $('views').innerHTML = '';
+  $('bar').classList.add('hide');
+  note('');
+  $('enter').classList.remove('hide');
+  document.exitFullscreen?.().catch(() => {});
+}
 async function goFullscreen() {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
@@ -135,7 +157,7 @@ $('enter').onclick = async () => {
   try {
     landmarker = await trackerPromise;
     note(gestures.needsIntro() ? 'Pinch to begin.' : '');
-    requestAnimationFrame(track);
+    if (!looping) { looping = true; requestAnimationFrame(track); }
   } catch (err) {
     console.error(err);
     note('Hand tracking could not load. Check your internet, then reload.');
@@ -152,7 +174,7 @@ document.addEventListener('visibilitychange', async () => {
 // thumb tip = landmark 4, index tip = landmark 8
 const TIPS = [4, 8, 12, 16, 20];
 const filters = TIPS.map(() => [new OneEuro(), new OneEuro()]);
-let lastFrame = -1, lastSeen = 0, frames = 0, busy = 0, since = performance.now();
+let looping = false, lastFrame = -1, lastSeen = 0, frames = 0, busy = 0, since = performance.now();
 
 function track(now) {
   requestAnimationFrame(track);
@@ -173,7 +195,9 @@ function track(now) {
   if (!hand) {
     if (now - lastSeen > 200) {
       filters.flat().forEach(f => f.reset());
-      gestures.drop(eyes);
+      gestures.drop();
+      menu.lost();
+      menu.render(eyes);
       eyes.forEach(e => e.dots.forEach(d => d.classList.remove('on')));
     }
     return;
@@ -203,7 +227,13 @@ function track(now) {
   TIPS.forEach(i => { c.x += hand[i].x / 5; c.y += hand[i].y / 5; });
   const fromC = i => Math.hypot((hand[i].x - c.x) * vw, (hand[i].y - c.y) * vh) / unit;
   const bunched = TIPS.every(i => fromC(i) < 0.3) && fromC(0) > 1.2;
-  gestures.update({
+  // open palm: four fingers straight, thumb held out, not pinching
+  const far = (a, b) => gap(0, a) > gap(0, b) * 1.2;
+  const open = !gestures.needsIntro() && far(8, 6) && far(12, 10) && far(16, 14) && far(20, 18) && gap(4, 5) / unit > 0.6;
+  const menuBusy = menu.update({ pointer: index, palmAt: view(hand[9]), ratio: gap(4, 8) / gap(0, 9), open, now }, eyes, act, gestures.click);
+  if (!eyes.length) return; // Exit was chosen
+  if (menuBusy) gestures.drop();
+  else gestures.update({
     palm: unit,
     bunched,
     centre: view(c),

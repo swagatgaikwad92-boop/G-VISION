@@ -31,6 +31,13 @@ button{font:inherit;color:#fff;cursor:pointer}
 .orb.hover{scale:1.1;background:#ffffff59}
 .orb.pinch{scale:.94;background:#ffffff73}
 .orb.chosen.hover,.orb.chosen.pinch{background:#70c8ffbb}
+.menu{position:absolute;inset:0;pointer-events:none;opacity:0;scale:.92;visibility:hidden;transition:opacity .2s,scale .2s,visibility .2s}
+.menu.open{opacity:1;scale:1;visibility:visible}
+.item{position:absolute;display:grid;place-items:center;text-align:center;border-radius:50%;transition:scale .2s,background .2s}
+.item.hover{scale:1.15;background:#ffffff66}
+.item.pinch{scale:.92;background:#ffffff8c}
+.ring{position:absolute;width:64px;height:64px;margin:-32px;border-radius:50%;background:conic-gradient(#fff var(--p),#ffffff33 0);mask:radial-gradient(transparent 62%,#000 64%);transition:opacity .2s}
+.dot{z-index:2}
 .hide{opacity:0;visibility:hidden;scale:.95}
 </style>
 </head>
@@ -44,6 +51,6 @@ button{font:inherit;color:#fff;cursor:pointer}
   <button data-a="gap-">Closer</button><button data-a="gap+">Apart</button>
   <span id="fps"></span>
 </div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js" onerror="document.getElementById('enter').textContent='App files missing. Upload all files again.'"></script>
 </body>
 </html>

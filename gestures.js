@@ -152,3 +152,6 @@ export function drop() {
   if (grab) save();
   grab = null; bunchSince = 0; pinched = armed = hover = false;
 }
+
+export { click };
+export function recenter() { pos = { x: 0.5, y: 0.45 }; size = 1; dir = vel = grab = null; behind = false; save(); }
