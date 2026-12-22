@@ -171,6 +171,19 @@ document.addEventListener('visibilitychange', async () => {
   eyes.forEach(e => e.video.play().catch(() => {}));
 });
 
+// TEMPORARY open-palm readout, one copy per eye. Remove once the menu works.
+function debug(lines) {
+  for (const e of eyes) {
+    let box = e.box.querySelector('.debug');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'debug glass';
+      e.box.append(box);
+    }
+    box.textContent = ['build 3.1', ...lines, `hold ${Math.round(menu.held() * 100)}%`].join('\n');
+  }
+}
+
 // thumb tip = landmark 4, index tip = landmark 8
 const TIPS = [4, 8, 12, 16, 20];
 const filters = TIPS.map(() => [new OneEuro(), new OneEuro()]);
@@ -193,6 +206,7 @@ function track(now) {
     frames = busy = 0; since = now;
   }
   if (!hand) {
+    debug(['no hand']);
     if (now - lastSeen > 200) {
       filters.flat().forEach(f => f.reset());
       gestures.drop();
@@ -228,10 +242,13 @@ function track(now) {
   const fromC = i => Math.hypot((hand[i].x - c.x) * vw, (hand[i].y - c.y) * vh) / unit;
   const bunched = TIPS.every(i => fromC(i) < 0.3) && fromC(0) > 1.2;
   // open palm: four fingers straight, thumb held out, not pinching
-  const far = (a, b) => gap(0, a) > gap(0, b) * 1.2;
-  const open = !gestures.needsIntro() && far(8, 6) && far(12, 10) && far(16, 14) && far(20, 18) && gap(4, 5) / unit > 0.6;
+  const checks = [['index', gap(0, 8) / gap(0, 6), 1.15], ['middle', gap(0, 12) / gap(0, 10), 1.15],
+    ['ring', gap(0, 16) / gap(0, 14), 1.15], ['little', gap(0, 20) / gap(0, 18), 1.15],
+    ['thumb out', gap(4, 5) / unit, 0.45], ['not pinching', gap(4, 8) / gap(0, 9), 0.42]];
+  const open = checks.every(([, value, min]) => value > min);
   const menuBusy = menu.update({ pointer: index, palmAt: view(hand[9]), ratio: gap(4, 8) / gap(0, 9), open, now }, eyes, act, gestures.click);
   if (!eyes.length) return; // Exit was chosen
+  debug(checks.map(([name, v, min]) => `${v > min ? '✓' : '✗'} ${name} ${v.toFixed(2)} (needs ${min})`));
   if (menuBusy) gestures.drop();
   else gestures.update({
     palm: unit,

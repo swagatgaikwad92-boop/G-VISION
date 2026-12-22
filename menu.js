@@ -5,6 +5,8 @@ const MENUS = {
 };
 let page = null, centre = { x: .5, y: .5 }, since = 0, latched = false, progress = 0;
 let hover = null, pressed = null, pressedAt = 0, pinched = false, armed = false;
+let lastOpen = 0;
+export const held = () => progress;
 
 export function close() { page = null; hover = pressed = null; since = progress = 0; pinched = armed = false; }
 export function lost() { since = progress = 0; pressed = hover = null; pinched = armed = false; }
@@ -44,8 +46,12 @@ export function render(eyes) {
 
 // returns true while the menu is using the hand
 export function update({ pointer, palmAt, ratio, open, now }, eyes, act, click) {
-  if (!open) { since = progress = 0; latched = false; }
-  else if (!latched) {
+  // ignore tracking flickers shorter than 250 ms
+  if (open) lastOpen = now;
+  else if (now - lastOpen > 250) { since = progress = 0; latched = false; }
+  // an open hand that is pointing at a button must not close the menu
+  if (page && hover !== null) since = progress = 0;
+  else if (open && !latched) {
     since ||= now;
     progress = Math.min(1, (now - since) / 1000);
     if (!page) centre = { x: Math.min(.65, Math.max(.35, palmAt.x)), y: .5 };
