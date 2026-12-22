@@ -1,5 +1,6 @@
 import * as gestures from './gestures.js';
 import * as menu from './menu.js';
+import * as paint from './paint.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -86,7 +87,8 @@ function adjust(a) {
 const VIEW = { 'One / two eyes': 'mode', Smaller: 'size-', Bigger: 'size+', Closer: 'gap-', Apart: 'gap+' };
 function act(name) {
   if (VIEW[name]) adjust(VIEW[name]);
-  else if (name === 'Recenter') gestures.recenter();
+  else if (name === 'Recenter') { gestures.recenter(); paint.recenter(); }
+  else if (name === 'Paint') paint.show();
   else if (name === 'Exit') exit();
   else note(`${name} arrives in a later stage.`, 2500);
 }
@@ -157,6 +159,7 @@ $('enter').onclick = async () => {
   try {
     landmarker = await trackerPromise;
     note(gestures.needsIntro() ? 'Pinch to begin.' : '');
+    setTimeout(() => gestures.sensing() || note('Motion sensor is off, so objects cannot stay in place. Allow Motion sensors in Chrome site settings.', 8000), 3000);
     if (!looping) { looping = true; requestAnimationFrame(track); }
   } catch (err) {
     console.error(err);
@@ -171,19 +174,6 @@ document.addEventListener('visibilitychange', async () => {
   eyes.forEach(e => e.video.play().catch(() => {}));
 });
 
-// TEMPORARY readout for the fingertips-together gesture
-function debug(text) {
-  for (const e of eyes) {
-    let box = e.box.querySelector('.debug');
-    if (!box) {
-      box = document.createElement('div');
-      box.className = 'debug glass';
-      e.box.append(box);
-    }
-    box.textContent = 'build 3.2 · ' + text;
-  }
-}
-
 // thumb tip = landmark 4, index tip = landmark 8
 const TIPS = [4, 8, 12, 16, 20];
 const filters = TIPS.map(() => [new OneEuro(), new OneEuro()]);
@@ -192,7 +182,7 @@ let looping = false, lastFrame = -1, lastSeen = 0, frames = 0, busy = 0, since =
 function track(now) {
   requestAnimationFrame(track);
   const video = eyes[0]?.video;
-  if (video) gestures.step(eyes, now, video);
+  if (video) { gestures.step(eyes, now, video); paint.step(eyes, video); }
   if (!video || video.readyState < 2 || video.currentTime === lastFrame) return;
   lastFrame = video.currentTime;
   let hand;
@@ -206,7 +196,7 @@ function track(now) {
     frames = busy = 0; since = now;
   }
   if (!hand) {
-    debug('no hand');
+    paint.drop();
     if (now - lastSeen > 200) {
       filters.flat().forEach(f => f.reset());
       gestures.drop();
@@ -244,9 +234,9 @@ function track(now) {
   const bunched = spread < 0.4 && fromC(0) > 1.1;
   const menuBusy = menu.update({ pointer: index, palmAt: view(hand[9]), ratio: gap(4, 8) / gap(0, 9), bunched, now }, eyes, act, gestures.click);
   if (!eyes.length) return; // Exit was chosen
-  debug(`together ${spread.toFixed(2)} (under 0.40) · reach ${fromC(0).toFixed(2)} (over 1.10)`);
-  if (menuBusy || bunched) gestures.drop();
-  else gestures.update({
+  const pinch = gap(4, 8) / gap(0, 9), mid = { x: (thumb.x + index.x) / 2, y: (thumb.y + index.y) / 2 };
+  if (menuBusy || bunched) { gestures.drop(); paint.drop(); }
+  else if (!paint.update({ pointer: index, mid, ratio: pinch }, eyes)) gestures.update({
     palm: unit,
     pointer: index,
     mid: { x: (thumb.x + index.x) / 2, y: (thumb.y + index.y) / 2 },

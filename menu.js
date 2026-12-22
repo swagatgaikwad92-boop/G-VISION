@@ -6,6 +6,7 @@ const MENUS = {
 let page = null, centre = { x: .5, y: .5 }, since = 0, latched = false, progress = 0;
 let hover = null, pressed = null, pressedAt = 0, pinched = false, armed = false;
 let lastBunch = 0;
+const PASTEL = ['#ffc9d2', '#c9e7ff', '#d4f5d0', '#e6d7ff', '#ffe3c2', '#fff3b8'];
 
 export function close() { page = null; hover = pressed = null; since = progress = 0; pinched = armed = false; }
 export function lost() { since = progress = 0; pressed = hover = null; pinched = armed = false; }
@@ -19,11 +20,11 @@ export function render(eyes) {
       e.box.append(layer);
     }
     if (layer.dataset.page !== String(page) && page) {
-      layer.innerHTML = MENUS[page].map(n => `<div class="item glass">${n}</div>`).join('');
+      layer.innerHTML = MENUS[page].map((n, i) => `<div class="item glass" style="background:${PASTEL[i]}e6">${n}</div>`).join('');
       layer.dataset.page = page;
     }
     layer.classList.toggle('open', !!page);
-    const m = Math.min(e.w, e.h), size = m * .15, n = layer.children.length;
+    const m = Math.min(e.w, e.h), size = m * .14, n = layer.children.length;
     [...layer.children].forEach((el, i) => {
       const a = (i / n) * 2 * Math.PI - Math.PI / 2;
       Object.assign(el.style, {
@@ -57,6 +58,13 @@ export function update({ pointer, palmAt, ratio, bunched, now }, eyes, act, clic
       latched = true; progress = since = 0; click(700);
       page = page ? null : 'main';   // bunch again to close
     }
+  }
+  // the panel trails the hand, but holds still while you point at its buttons
+  if (page && !pinched) {
+    const e = eyes[0], m = Math.min(e.w, e.h);
+    const dx = pointer.x * e.w - centre.x * e.w, dy = pointer.y * e.h - centre.y * e.h;
+    const k = Math.max(0, 1 - m * .4 / Math.hypot(dx, dy)) * .25;
+    centre = { x: Math.min(.7, Math.max(.3, centre.x + dx * k / e.w)), y: Math.min(.66, Math.max(.34, centre.y + dy * k / e.h)) };
   }
   if (page && !bunched) {
     const e = eyes[0], r = Math.min(e.w, e.h) * .1;

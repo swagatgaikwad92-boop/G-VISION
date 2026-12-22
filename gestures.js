@@ -47,7 +47,7 @@ addEventListener('deviceorientation', ev => {
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const focal = (e, v) => v.videoWidth * Math.max(e.w / v.videoWidth, e.h / v.videoHeight) / 2 / Math.tan(HFOV * Math.PI / 360);
 
-function toWorld(e, v) {
+function toWorld(e, v, pos) {
   const f = focal(e, v), x = (pos.x - 0.5) * e.w / f, y = (0.5 - pos.y) * e.h / f;
   const d = [0, 1, 2].map(i => axes.fwd[i] + x * axes.right[i] + y * axes.up[i]);
   const n = Math.hypot(...d);
@@ -73,16 +73,23 @@ export function step(eyes, now, video) {
     if (edge) pos = { x: clamp(pos.x, 0.05, 0.95), y: clamp(pos.y) };
     if (edge || Math.hypot(vel.x, vel.y) < 0.05) { vel = null; save(); }
   }
-  if (axes && begun && (grab || vel || !dir)) dir = toWorld(e, video);
+  if (axes && begun && (grab || vel || !dir)) dir = toWorld(e, video, pos);
   render(eyes);
+}
+
+export const toDir = (p, e, v) => axes ? toWorld(e, v, p) : null;
+export const sensing = () => !!axes;
+export function fromDir(d, e, v) {
+  const z = dot(d, axes.fwd), f = focal(e, v);
+  return z < 0.2 ? null : { x: 0.5 + f * dot(d, axes.right) / z / e.w, y: 0.5 - f * dot(d, axes.up) / z / e.h };
 }
 
 export function render(eyes) {
   for (const e of eyes) {
     const o = e.orb;
     o.style.translate = `${pos.x * e.w}px ${pos.y * e.h}px`;
-    o.style.width = 16 * size + '%';
-    o.style.margin = `${-8 * size}% 0 0 ${-8 * size}%`;
+    o.style.width = 13 * size + '%';
+    o.style.margin = `${-6.5 * size}% 0 0 ${-6.5 * size}%`;
     o.classList.toggle('hidden', !begun || behind);
     o.classList.toggle('hover', hover && !pinched);
     o.classList.toggle('pinch', !!grab);

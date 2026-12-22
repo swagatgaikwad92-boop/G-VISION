@@ -38,7 +38,17 @@ button{font:inherit;color:#fff;cursor:pointer}
 .item.pinch{scale:.92;background:#ffffff8c}
 .ring{position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%;background:conic-gradient(#fff var(--p),#ffffff33 0);mask:radial-gradient(transparent 62%,#000 64%);transition:opacity .2s}
 .dot{z-index:2}
-.debug{position:absolute;left:50%;top:8px;translate:-50% 0;padding:8px 12px;font-size:12px;line-height:1.35;white-space:pre;pointer-events:none;z-index:3;border-radius:14px}
+.menu{z-index:1}
+.item{color:#1c2333;text-shadow:none}
+.item.hover,.item.pinch{filter:brightness(1.1) saturate(1.3)}
+.win{position:absolute;translate:-50% -50%;padding:.6em;display:grid;gap:.5em}
+.head{display:flex;gap:.5em}.head span{flex:1;padding:.3em .6em;border-radius:1em;background:#ffffff33}.head b{padding:.3em .8em;border-radius:1em;background:#ffc9d2;color:#1c2333}
+.win canvas{width:100%;background:#ffffff40;border-radius:1em}
+.tools{display:grid;grid-template-columns:repeat(6,1fr);gap:.4em}
+.tools i{height:2.4em;display:grid;place-items:center;border-radius:.9em;background:#ffffff33;font-style:normal}
+.win [data-k]{transition:scale .2s,filter .2s}.win [data-k]:not(canvas).hover{scale:1.1;filter:brightness(1.3)}
+.tools .on{outline:2px solid #fff}
+.win u{position:absolute;right:0;bottom:-1.8em;padding:.3em .5em;text-decoration:none}
 .hide{opacity:0;visibility:hidden;scale:.95}
 </style>
 </head>
