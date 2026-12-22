@@ -1,6 +1,6 @@
 import * as gestures from './gestures.js';
 import * as menu from './menu.js';
-import * as paint from './paint.js';
+import * as paint from './windows.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -73,6 +73,7 @@ function showBar() {
 }
 $('bar').onclick = ev => {
   showBar();
+  if (ev.target.id === 'link') paint.setLink(prompt('Paste a YouTube link'));
   if (ev.target.dataset.a) adjust(ev.target.dataset.a);
 };
 function adjust(a) {
@@ -88,7 +89,7 @@ const VIEW = { 'One / two eyes': 'mode', Smaller: 'size-', Bigger: 'size+', Clos
 function act(name) {
   if (VIEW[name]) adjust(VIEW[name]);
   else if (name === 'Recenter') { gestures.recenter(); paint.recenter(); }
-  else if (name === 'Paint') paint.show();
+  else if (name === 'Paint' || name === 'YouTube') paint.show(name);
   else if (name === 'Exit') exit();
   else note(`${name} arrives in a later stage.`, 2500);
 }
@@ -192,7 +193,7 @@ function track(now) {
   frames++;
   busy += performance.now() - started;
   if (now - since > 1000) {
-    $('fps').textContent = Math.round(frames * 1000 / (now - since)) + ` fps · ${Math.round(busy / frames)} ms · ${delegate} · ${hand ? 'hand seen' : 'no hand'}`;
+    $('fps').textContent = Math.round(frames * 1000 / (now - since)) + ` fps · ${Math.round(busy / frames)} ms · ${delegate} · ${hand ? 'hand seen' : 'no hand'} · sensor ${gestures.sensing() ? 'on' : 'OFF'}`;
     frames = busy = 0; since = now;
   }
   if (!hand) {
