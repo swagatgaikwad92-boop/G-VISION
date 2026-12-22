@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>G-VISION</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font:18px system-ui,sans-serif;touch-action:none;user-select:none}
+.half{position:fixed;top:0;bottom:0;overflow:hidden}
+.eye{position:absolute;overflow:hidden;border-radius:28px}
+.mono .eye{border-radius:0}
+video{width:100%;height:100%;object-fit:cover}
+.dot{position:absolute;left:0;top:0;width:14px;height:14px;margin:-7px;border-radius:50%;background:#fff;box-shadow:0 0 6px 3px #fff,0 0 20px 8px #7fd8ff99;opacity:0;transition:opacity .2s}
+.dot.on{opacity:1}
+.glass{background:#ffffff26;backdrop-filter:blur(24px);border:1px solid #ffffff66;border-radius:28px;box-shadow:0 12px 40px #0006;text-shadow:0 1px 4px #0008}
+button{font:inherit;color:#fff;cursor:pointer}
+#enter,#note,#bar{position:fixed;left:50%;translate:-50% 0;z-index:5;transition:opacity .2s,scale .2s,visibility .2s}
+#enter{top:50%;translate:-50% -50%;padding:22px 36px;font-size:24px}
+#note{top:14px;padding:12px 20px;width:max-content;max-width:90vw;text-align:center}
+#bar{bottom:12px;display:flex;gap:6px;padding:8px;width:max-content;max-width:98vw;flex-wrap:wrap;justify-content:center;align-items:center}
+#bar button{min-width:48px;min-height:48px;padding:0 14px;border:0;border-radius:18px;background:#ffffff26}
+#fps{font-size:14px;padding:0 6px}
+.hide{opacity:0;visibility:hidden;scale:.95}
+</style>
+</head>
+<body>
+<div id="views"></div>
+<button id="enter" class="glass">Tap to enter G-VISION</button>
+<div id="note" class="glass hide" role="status"></div>
+<div id="bar" class="glass hide">
+  <button data-a="mode">One / two eyes</button>
+  <button data-a="size-">Smaller</button><button data-a="size+">Bigger</button>
+  <button data-a="gap-">Closer</button><button data-a="gap+">Apart</button>
+  <span id="fps"></span>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
