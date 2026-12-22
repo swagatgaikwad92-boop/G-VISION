@@ -1,28 +1,24 @@
-// Pinch, hover and drag for one object. Positions are fractions of an eye view,
-// so both eyes always agree.
+// One object: pinch, drag, push/pull, throw, summon, and direction lock.
+const PINCH_START = 0.25, PINCH_END = 0.42;  // pinch gap / hand size
+const HFOV = 68;          // camera width in degrees. Object overshoots when you turn? Raise. Lags behind? Lower.
+const FRICTION = 3.5;     // higher = shorter slide
+const SUMMON_MS = 400;
 
-// Pinch distance divided by hand size (wrist to middle knuckle)
-const PINCH_START = 0.25;
-const PINCH_END = 0.42;   // wider than start, so it cannot flicker
-const TAP_MS = 600;
-const DRAG_MIN = 0.03;    // movement needed before a pinch becomes a drag
+let pos = { x: 0.5, y: 0.45 }, size = 1, begun = false;
+try {
+  const s = JSON.parse(localStorage.getItem('gv-orb2'));
+  if (s) ({ pos, size } = s);
+  begun = !!localStorage.getItem('gv-begun');
+} catch {}
 
-let pos = { x: 0.5, y: 0.45 };
-try { Object.assign(pos, JSON.parse(localStorage.getItem('gv-orb'))); } catch {}
-let begun = false;
-try { begun = !!localStorage.getItem('gv-begun'); } catch {}
+let pinched = false, armed = false, openFrames = 0, hover = false, grab = null, chosen = false;
+let vel = null, dir = null, axes = null, bunchSince = 0, behind = false, last = 0, audio;
 
-let pinched = false, armed = false, openFrames = 0;
-let hover = false, grab = null, chosen = false, audio;
-
-const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-const clamp = v => Math.min(0.92, Math.max(0.08, v));
-
+const put = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const save = () => put('gv-orb2', JSON.stringify({ pos: { x: clamp(pos.x), y: clamp(pos.y) }, size }));
+const clamp = (v, lo = 0.08, hi = 0.92) => Math.min(hi, Math.max(lo, v));
 export const needsIntro = () => !begun;
-
-// call from a real tap, or Chrome keeps sound muted
 export function unlockSound() { audio ||= new AudioContext(); audio.resume(); }
-
 function click(freq) {
   if (!audio) return;
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
@@ -33,66 +29,126 @@ function click(freq) {
   o.start(t); o.stop(t + 0.06);
 }
 
+// ---------- phone rotation (rotation only: walking is not tracked) ----------
+addEventListener('deviceorientation', ev => {
+  if (ev.alpha === null || ev.beta === null) return;
+  const r = Math.PI / 180;
+  const [cz, sz, cx, sx, cy, sy] = [ev.alpha, ev.beta, ev.gamma].flatMap(a => [Math.cos(a * r), Math.sin(a * r)]);
+  const m = [
+    [cz * cy - sz * sx * sy, -cx * sz, cy * sz * sx + cz * sy],
+    [cy * sz + cz * sx * sy, cz * cx, sz * sy - cz * cy * sx],
+    [-cx * sy, sx, cx * cy]
+  ];
+  const a = (screen.orientation?.angle || 0) * r;
+  const world = v => m.map(row => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
+  axes = { right: world([Math.cos(a), -Math.sin(a), 0]), up: world([Math.sin(a), Math.cos(a), 0]), fwd: world([0, 0, -1]) };
+});
+
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const focal = (e, v) => v.videoWidth * Math.max(e.w / v.videoWidth, e.h / v.videoHeight) / 2 / Math.tan(HFOV * Math.PI / 360);
+
+function toWorld(e, v) {
+  const f = focal(e, v), x = (pos.x - 0.5) * e.w / f, y = (0.5 - pos.y) * e.h / f;
+  const d = [0, 1, 2].map(i => axes.fwd[i] + x * axes.right[i] + y * axes.up[i]);
+  const n = Math.hypot(...d);
+  return d.map(c => c / n);
+}
+
+// runs every animation frame
+export function step(eyes, now, video) {
+  const e = eyes[0], dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  if (!video.videoWidth) return;
+  behind = false;
+  if (axes && dir && !grab) {
+    const z = dot(dir, axes.fwd), f = focal(e, video);
+    behind = z < 0.2;
+    if (!behind) pos = { x: 0.5 + f * dot(dir, axes.right) / z / e.w, y: 0.5 - f * dot(dir, axes.up) / z / e.h };
+  }
+  if (vel && !behind) {
+    pos = { x: pos.x + vel.x * dt, y: pos.y + vel.y * dt };
+    const k = Math.exp(-FRICTION * dt);
+    vel = { x: vel.x * k, y: vel.y * k };
+    const edge = pos.x < 0.05 || pos.x > 0.95 || pos.y < 0.08 || pos.y > 0.92;
+    if (edge) pos = { x: clamp(pos.x, 0.05, 0.95), y: clamp(pos.y) };
+    if (edge || Math.hypot(vel.x, vel.y) < 0.05) { vel = null; save(); }
+  }
+  if (axes && begun && (grab || vel || !dir)) dir = toWorld(e, video);
+  render(eyes);
+}
+
 export function render(eyes) {
   for (const e of eyes) {
-    const orb = e.orb;
-    orb.style.translate = `${pos.x * e.w}px ${pos.y * e.h}px`;
-    orb.classList.toggle('hidden', !begun);
-    orb.classList.toggle('hover', hover && !pinched);
-    orb.classList.toggle('pinch', !!grab);
-    orb.classList.toggle('chosen', chosen);
+    const o = e.orb;
+    o.style.translate = `${pos.x * e.w}px ${pos.y * e.h}px`;
+    o.style.width = 28 * size + '%';
+    o.style.margin = `${-14 * size}% 0 0 ${-14 * size}%`;
+    o.classList.toggle('hidden', !begun || behind);
+    o.classList.toggle('hover', hover && !pinched);
+    o.classList.toggle('pinch', !!grab);
+    o.classList.toggle('chosen', chosen);
   }
 }
 
-const hit = (p, e) => Math.hypot((p.x - pos.x) * e.w, (p.y - pos.y) * e.h) < e.orb.offsetWidth / 2 + 12;
+const hit = (p, e) => !behind && Math.hypot((p.x - pos.x) * e.w, (p.y - pos.y) * e.h) < e.orb.offsetWidth / 2 + 12;
 
-// pointer = index tip, mid = between thumb and index, ratio = pinch gap / hand size
-export function update({ pointer, mid, ratio, now }, eyes, onBegin) {
-  const e = eyes[0];
+export function update({ pointer, mid, ratio, palm, bunched, centre, now }, eyes, onBegin) {
+  // all five fingertips together: takes priority over pinch
+  if (bunched && begun) {
+    bunchSince ||= now;
+    grab = vel = null; pinched = armed = hover = false;
+    if (now - bunchSince > SUMMON_MS) {
+      if (bunchSince > 0 && !eyes[0].orb.classList.contains('pinch')) click(520);
+      pos = { ...centre }; behind = false; dir = null; grab = { summon: true };
+    }
+    return;
+  }
+  if (bunchSince) { bunchSince = 0; grab = null; save(); }
+
   let started = false, ended = false;
-
   if (!pinched) {
-    // a hand that appears already pinched must open first
     if (ratio > PINCH_END) armed = true;
     if (armed && ratio < PINCH_START) { pinched = started = true; openFrames = 0; }
   } else {
     openFrames = ratio > PINCH_END ? openFrames + 1 : 0;
     if (openFrames >= 2) { pinched = false; ended = true; }
   }
-
   if (!begun) {
-    if (started) { begun = true; save('gv-begun', '1'); click(880); onBegin(); }
-    return render(eyes);
+    if (started) { begun = true; put('gv-begun', '1'); click(880); onBegin(); }
+    return;
   }
-
-  // hover is taken from before the pinch, because the fingertip shifts as it closes
   if (started && hover) {
-    grab = { from: mid, orb: { ...pos }, at: now, dragging: false };
+    vel = null;
+    grab = { from: mid, orb: { ...pos }, palm, size, at: now, dragging: false, trail: [] };
     click(660);
   }
-  if (!pinched && !ended) hover = hit(pointer, e);
+  if (!pinched && !ended) hover = hit(pointer, eyes[0]);
 
-  if (grab && pinched && openFrames === 0) {
-    const dx = mid.x - grab.from.x, dy = mid.y - grab.from.y;
-    if (!grab.dragging && Math.hypot(dx, dy) > DRAG_MIN) {
-      grab.dragging = true;
-      grab.from = mid; // start moving from here, so nothing jumps
+  if (grab && !grab.summon && pinched && openFrames === 0) {
+    const dx = mid.x - grab.from.x, dy = mid.y - grab.from.y, depth = palm / grab.palm;
+    if (!grab.dragging && (Math.hypot(dx, dy) > 0.03 || Math.abs(depth - 1) > 0.15)) {
+      Object.assign(grab, { dragging: true, from: mid, palm });
     } else if (grab.dragging) {
       pos = { x: clamp(grab.orb.x + dx), y: clamp(grab.orb.y + dy) };
+      // hand away from you looks smaller, so the object goes farther
+      size += (clamp(grab.size * depth ** 1.5, 0.4, 2.2) - size) * 0.35;
+      grab.trail = [...grab.trail.filter(p => now - p.t < 180), { ...pos, t: now }];
     }
   }
-
   if (ended && grab) {
-    if (grab.dragging) save('gv-orb', JSON.stringify(pos));
-    else if (now - grab.at < TAP_MS) { chosen = !chosen; click(990); }
+    if (grab.dragging) {
+      const a = grab.trail[0], b = grab.trail.at(-1);
+      if (a && b.t > a.t) {
+        const s = (b.t - a.t) / 1000, v = { x: (b.x - a.x) / s, y: (b.y - a.y) / s };
+        if (Math.hypot(v.x, v.y) > 0.5) vel = v;
+      }
+      save();
+    } else if (now - grab.at < 600) { chosen = !chosen; click(990); }
     grab = null;
   }
-  render(eyes);
 }
 
-// hand lost: leave the object where it is and select nothing
-export function drop(eyes) {
-  if (grab?.dragging) save('gv-orb', JSON.stringify(pos));
-  grab = null; pinched = armed = hover = false;
-  render(eyes);
+export function drop() {
+  if (grab) save();
+  grab = null; bunchSince = 0; pinched = armed = hover = false;
 }

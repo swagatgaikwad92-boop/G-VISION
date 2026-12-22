@@ -33,7 +33,7 @@ function buildViews() {
     half.className = 'half';
     half.style.left = prefs.mono ? '0' : `${i * 50}%`;
     half.style.width = prefs.mono ? '100%' : '50%';
-    half.innerHTML = '<div class="eye"><video autoplay muted playsinline></video><div class="orb glass hidden">Drag me</div><i class="dot"></i><i class="dot"></i></div>';
+    half.innerHTML = '<div class="eye"><video autoplay muted playsinline></video><div class="orb glass hidden">Drag me</div><i class="dot"></i><i class="dot"></i><i class="dot other"></i><i class="dot other"></i><i class="dot other"></i></div>';
     root.append(half);
     const video = half.querySelector('video');
     video.srcObject = stream;
@@ -150,13 +150,14 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 // thumb tip = landmark 4, index tip = landmark 8
-const TIPS = [4, 8];
+const TIPS = [4, 8, 12, 16, 20];
 const filters = TIPS.map(() => [new OneEuro(), new OneEuro()]);
 let lastFrame = -1, lastSeen = 0, frames = 0, busy = 0, since = performance.now();
 
 function track(now) {
   requestAnimationFrame(track);
   const video = eyes[0]?.video;
+  if (video) gestures.step(eyes, now, video);
   if (!video || video.readyState < 2 || video.currentTime === lastFrame) return;
   lastFrame = video.currentTime;
   let hand;
@@ -196,7 +197,16 @@ function track(now) {
   const view = p => ({ x: ((e.w - vw * scale) / 2 + p.x * vw * scale) / e.w, y: ((e.h - vh * scale) / 2 + p.y * vh * scale) / e.h });
   const [thumb, index] = points.map(view);
   const gap = (a, b) => Math.hypot((hand[a].x - hand[b].x) * vw, (hand[a].y - hand[b].y) * vh);
+  // palm size for depth, and whether all five tips are bunched away from the wrist
+  const unit = Math.max(gap(0, 9), gap(5, 17) * 1.4);
+  const c = { x: 0, y: 0 };
+  TIPS.forEach(i => { c.x += hand[i].x / 5; c.y += hand[i].y / 5; });
+  const fromC = i => Math.hypot((hand[i].x - c.x) * vw, (hand[i].y - c.y) * vh) / unit;
+  const bunched = TIPS.every(i => fromC(i) < 0.3) && fromC(0) > 1.2;
   gestures.update({
+    palm: unit,
+    bunched,
+    centre: view(c),
     pointer: index,
     mid: { x: (thumb.x + index.x) / 2, y: (thumb.y + index.y) / 2 },
     ratio: gap(4, 8) / gap(0, 9), // unfiltered, so pinches register quickly
