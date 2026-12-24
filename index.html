@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#FF6F20">
 <title>G-VISION</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -14,19 +14,20 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font
 .eye{position:absolute;overflow:hidden;border-radius:28px}
 .mono .eye{border-radius:0}
 video{width:100%;height:100%;object-fit:cover}
-.dot{position:absolute;left:0;top:0;width:14px;height:14px;margin:-7px;border-radius:50%;background:#3aa8ff;box-shadow:0 0 6px 3px #3aa8ff,0 0 20px 8px #3aa8ff99;opacity:0;transition:opacity .2s}
-.dot.other{background:#ff9a2e;box-shadow:0 0 6px 3px #ff9a2e,0 0 20px 8px #ff9a2e99}
+.dot{position:absolute;left:0;top:0;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ff6f20;box-shadow:0 0 6px 3px #ff6f20,0 0 20px 8px #ff6f2099;opacity:0;transition:opacity .2s}
+.dot.other{background:#a3d5e0;box-shadow:0 0 6px 3px #a3d5e0,0 0 20px 8px #a3d5e099}
 .dot.on{opacity:1}
-.glass{background:#ffffff26;backdrop-filter:blur(24px);border:1px solid #ffffff66;border-radius:28px;box-shadow:0 12px 40px #0006;text-shadow:0 1px 4px #0008}
-button{font:inherit;color:#fff;cursor:pointer}
+.glass{color:#14304A;background:linear-gradient(135deg,#ffffffe6,#fff0e6d9 45%,#dff1f7d9);backdrop-filter:blur(24px) saturate(1.4);border:2px solid #fff;border-radius:28px;box-shadow:0 12px 40px #14304a33}
+button{font:inherit;color:#14304A;cursor:pointer}
 #note,#bar{position:fixed;left:50%;translate:-50% 0;z-index:5;transition:opacity .2s,scale .2s,visibility .2s}
-#home{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center}
+#home{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;color:#14304A;background:radial-gradient(70% 60% at 0 0,#ffd2b8,transparent),radial-gradient(60% 60% at 100% 0,#fff0a0,transparent),radial-gradient(80% 70% at 100% 100%,#a8d4ee,transparent),radial-gradient(70% 60% at 0 100%,#c4e5ec,transparent),#fdf8f4}
 #home.hide{display:none}
-#enter{padding:18px 32px;font-size:22px}
+#enter{padding:18px 38px;font-size:22px;font-weight:700;background:linear-gradient(#ffb03a,#ff6f20)}
+input.glass::placeholder{color:#4A6275}
 #mode{max-width:36em;font-size:15px}
-#yt{width:min(90vw,26em);padding:12px 16px;font:inherit;color:#fff;user-select:text}
+#yt{width:min(90vw,26em);padding:12px 16px;font:inherit;color:#14304A;user-select:text}
 #fallback{padding:12px 20px}
-#ytkey{width:min(90vw,26em);padding:10px 16px;font:inherit;font-size:15px;color:#fff;user-select:text}
+#ytkey{width:min(90vw,26em);padding:10px 16px;font:inherit;font-size:15px;color:#14304A;user-select:text}
 .row{display:flex;gap:10px}.row>*{padding:10px 18px;font-size:15px;cursor:pointer}
 #photocount{font-size:14px}#photocount:empty{display:none}
 #home{overflow:auto;justify-content:safe center}#home>*{flex-shrink:0}
@@ -42,16 +43,17 @@ button{font:inherit;color:#fff;cursor:pointer}
 #xr .dot{z-index:3}
 #xrbar{position:absolute;left:50%;translate:-50% 0;bottom:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding:6px;width:max-content;max-width:98vw;z-index:4}
 #xrbar.hide{display:none}
-#xrbar button{min-height:36px;padding:0 9px;border:0;border-radius:12px;background:#ffffff26;font-size:13px}
+#xrbar button{min-height:36px;padding:0 9px;border:0;border-radius:18px;background:#ffffffcc;font-size:13px;font-weight:600}
+#xrbar [data-x=more]{background:linear-gradient(#ffb03a,#ff6f20)}
 #xrbar:not(.all) .extra{display:none}
-#xr .glass{backdrop-filter:none;background:#1e2434cc}
+#xr .glass{backdrop-filter:none;background:linear-gradient(135deg,#ffffffe8,#ffefe4e0 45%,#def0f6e0)}
 .say{position:absolute;left:8px;bottom:58px;width:max-content;max-width:42vw;padding:5px 10px;font-size:12px;border-radius:12px;opacity:.85;z-index:4;pointer-events:none}
 .say.hide{display:none}
 #lost{position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(90vw,28em);padding:16px 22px;border-radius:20px;background:#b3261eee;text-align:center;z-index:5}
 #lost.hide{display:none}
 #note{top:14px;padding:12px 20px;width:max-content;max-width:90vw;text-align:center}
 #bar{bottom:12px;display:flex;gap:6px;padding:8px;width:max-content;max-width:98vw;flex-wrap:wrap;justify-content:center;align-items:center}
-#bar button{min-width:48px;min-height:48px;padding:0 14px;border:0;border-radius:18px;background:#ffffff26}
+#bar button{min-width:48px;min-height:48px;padding:0 14px;border:0;border-radius:18px;background:#ffffffcc}
 #fps{font-size:14px;padding:0 6px}
 .orb{position:absolute;left:0;top:0;width:16%;aspect-ratio:1;margin:-8% 0 0 -8%;font-size:12px;display:grid;place-items:center;border-radius:50%;transition:scale .2s,opacity .2s,background .2s}
 .orb.hidden{opacity:0;scale:.9}
@@ -64,10 +66,10 @@ button{font:inherit;color:#fff;cursor:pointer}
 .item{position:absolute;display:grid;place-items:center;text-align:center;border-radius:50%;transition:scale .2s,background .2s}
 .item.hover{scale:1.15;background:#ffffff66}
 .item.pinch{scale:.92;background:#ffffff8c}
-.ring{position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%;background:conic-gradient(#fff var(--p),#ffffff33 0);mask:radial-gradient(transparent 62%,#000 64%);transition:opacity .2s}
+.ring{position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%;background:conic-gradient(#ff6f20 var(--p),#ffffff88 0);mask:radial-gradient(transparent 62%,#000 64%);transition:opacity .2s}
 .dot{z-index:2}
-#xr .dot{width:10px;height:10px;margin:-5px;box-shadow:0 0 6px 3px #3aa8ff;transition:opacity .2s,transform 70ms linear}
-#xr .dot.other{box-shadow:0 0 6px 3px #ff9a2e}
+#xr .dot{width:10px;height:10px;margin:-5px;box-shadow:0 0 6px 3px #ff6f20;transition:opacity .2s,transform 70ms linear}
+#xr .dot.other{box-shadow:0 0 6px 3px #a3d5e0}
 #xr .ring{z-index:3;opacity:0}
 .menu{z-index:1}
 .item{color:#1c2333;text-shadow:none}
@@ -94,8 +96,8 @@ button{font:inherit;color:#fff;cursor:pointer}
   <div id="say" class="say glass hide" role="status"></div>
   <div id="lost" class="hide" role="alert"></div>
   <div id="xrbar" class="glass">
-    <button data-x="youtube">YouTube</button><button data-x="wiki">Wiki</button><button data-x="maps">Maps</button><button data-x="weather">Weather</button>
-    <button data-x="radio">Radio</button><button data-x="photos">Photos</button><button data-x="paint">Paint</button>
+    <button class="extra" data-x="youtube">YouTube</button><button class="extra" data-x="wiki">Wiki</button><button class="extra" data-x="maps">Maps</button><button class="extra" data-x="weather">Weather</button>
+    <button class="extra" data-x="radio">Radio</button><button class="extra" data-x="photos">Photos</button><button class="extra" data-x="paint">Paint</button>
     <button class="extra" data-x="clock">Clock</button><button class="extra" data-x="calc">Calc</button><button class="extra" data-x="notes">Notes</button><button data-x="bring">Bring here</button><button data-x="more">More</button>
     <button class="extra" data-x="paste">Paste link</button><button class="extra" data-x="mode">One / two eyes</button>
     <button class="extra" data-x="size-">Smaller</button><button class="extra" data-x="size+">Bigger</button>

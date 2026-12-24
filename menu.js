@@ -5,7 +5,7 @@ const MENUS = { main: ['YouTube', 'Paint', 'Recenter', 'Settings', 'Exit'], sett
 let page = null, centre = { x: .5, y: .5 }, since = 0, latched = false, progress = 0;
 let hover = null, pressed = null, pressedAt = 0, pinched = false, armed = false;
 let lastBunch = 0;
-const PASTEL = ['#ffc9d2', '#c9e7ff', '#d4f5d0', '#e6d7ff', '#ffe3c2', '#fff3b8'];
+const PASTEL = ['#FFD9C2', '#CBE8F1', '#FFF0A8', '#FFE2B5', '#D6E4FF', '#A3D5E0'];
 
 export function close() { page = null; hover = pressed = null; since = progress = 0; pinched = armed = false; }
 export function lost() { since = progress = 0; pressed = hover = null; pinched = armed = false; }

@@ -1,4 +1,12 @@
-# G-VISION Stage 8.3
+# G-VISION Stage 9
+
+## Look and movement
+- Brand colour orange #FF6F20, blue #0072B8, with pastel glass windows. Colours live in `theme.js` (new file).
+- Home grid with its own icons replaces the ring. Hold five fingertips together, as before.
+- Dragged windows glide on every frame, near misses snap to buttons, wide-open pinch releases at once.
+- The bottom strip is short; apps are under More.
+
+## Stage 8.3
 
 ## Faster tracking (8.3)
 - Camera frames go to the tracker with fewer steps, and as soon as they are ready.

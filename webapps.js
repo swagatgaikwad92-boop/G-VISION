@@ -3,6 +3,8 @@
 import { state, setVideo } from './paint.js';
 import * as photoStore from './store.js';
 
+import { BRAND, INK, MUTED, button } from './theme.js';
+
 const r = (k, x, y, w, h, label, quiet) => ({ k, x, y, w, h, label, quiet });
 export const VIDEO = r('video', 16, 150, 688, 387, '', true);
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -34,7 +36,7 @@ export function wrap(c, text, width) {
   }
   return out;
 }
-function write_(c, t, x, y, size = 28, colour = '#fff', align = 'left', width = 0) {
+function write_(c, t, x, y, size = 28, colour = INK, align = 'left', width = 0) {
   c.font = `${size}px system-ui, sans-serif`; c.fillStyle = colour; c.textAlign = align; c.textBaseline = 'middle';
   c.fillText(width ? fit(c, t, width) : t, x, y);
 }
@@ -96,15 +98,15 @@ class App {
   }
   draw(c, hot) {
     if (this.typing) {
-      card(c, 18, 110, 684, 100, '#ffffff22');
-      write_(c, (this.query || this.hint) + (this.query ? '|' : ''), 40, 160, 34, this.query ? '#fff' : '#aab', 'left', 640);
+      card(c, 18, 110, 684, 100, '#ffffffd0', 28);
+      write_(c, (this.query || this.hint) + (this.query ? '|' : ''), 40, 160, 34, this.query ? INK : MUTED, 'left', 640);
       return;
     }
     this.paint(c, hot);
     if (this.message) {
       c.font = '26px system-ui, sans-serif';
       const lines = wrap(c, this.message, 620).slice(0, 5);
-      card(c, 30, 380 - lines.length * 20, 660, lines.length * 40 + 20, '#000c');
+      card(c, 30, 380 - lines.length * 20, 660, lines.length * 40 + 20, 'rgba(20,48,74,.94)', 24);
       lines.forEach((l, i) => write_(c, l, 360, 410 - lines.length * 20 + i * 40, 26, '#fff', 'center'));
     }
   }
@@ -114,11 +116,11 @@ class App {
 const searchButton = label => r('type', 18, 86, 684, 58, '🔍  ' + label);
 const rows = (n, y, h) => Array.from({ length: n }, (_, i) => r('row:' + i, 18, y + i * h, 684, h - 6, '', true));
 function drawRow(c, a, hot, title, sub, img) {
-  card(c, a.x, a.y, a.w, a.h, hot === a.k ? '#ffffff55' : '#ffffff18');
+  button(c, a, { hot: hot === a.k });
   let x = a.x + 16;
-  if (img !== undefined) { card(c, a.x + 6, a.y + 6, 120, a.h - 12, '#0006', 10); if (img) picture(c, img, a.x + 6, a.y + 6, 120, a.h - 12); x = a.x + 140; }
-  write_(c, title, x, a.y + (sub ? a.h * .34 : a.h / 2), 27, '#fff', 'left', a.x + a.w - x - 12);
-  if (sub) write_(c, sub, x, a.y + a.h * .72, 21, '#b9c2d6', 'left', a.x + a.w - x - 12);
+  if (img !== undefined) { card(c, a.x + 6, a.y + 6, 120, a.h - 12, '#14304a26', 12); if (img) picture(c, img, a.x + 6, a.y + 6, 120, a.h - 12); x = a.x + 140; }
+  write_(c, title, x, a.y + (sub ? a.h * .34 : a.h / 2), 27, INK, 'left', a.x + a.w - x - 12);
+  if (sub) write_(c, sub, x, a.y + a.h * .72, 21, MUTED, 'left', a.x + a.w - x - 12);
 }
 
 // ---------- YouTube ----------
@@ -168,7 +170,7 @@ class YouTube extends App {
   paint(c, hot) {
     if (this.watching) return;
     this.shown().forEach((v, i) => drawRow(c, this.regions.find(a => a.k === 'row:' + i), hot, v.title, v.by, v.thumb ? this.image(v.thumb) : null));
-    if (!this.results.length && !this.message) write_(c, this.key ? 'Tap Search to find videos.' : 'No API key yet: only video links will play.', 360, 360, 28, '#b9c2d6', 'center', 660);
+    if (!this.results.length && !this.message) write_(c, this.key ? 'Tap Search to find videos.' : 'No API key yet: only video links will play.', 360, 360, 28, MUTED, 'center', 660);
   }
 }
 
@@ -205,7 +207,7 @@ class Wiki extends App {
   paint(c, hot) {
     if (!this.article) {
       this.results.forEach((s, i) => drawRow(c, this.regions.find(a => a.k === 'row:' + i), hot, s.title, s.sub));
-      if (!this.results.length && !this.message) write_(c, 'Tap Search to read any topic.', 360, 360, 28, '#b9c2d6', 'center');
+      if (!this.results.length && !this.message) write_(c, 'Tap Search to read any topic.', 360, 360, 28, MUTED, 'center');
       return;
     }
     const img = this.article.img && this.image(this.article.img);
@@ -215,8 +217,8 @@ class Wiki extends App {
     const first = img ? 5 : 11, per = 12;
     const pages = 1 + Math.max(0, Math.ceil((this.lines.length - first) / per));
     this.page = Math.min(this.page, pages - 1);
-    write_(c, this.article.title, 24, 178, 36, '#fff', 'left', 560);
-    write_(c, `${this.page + 1}/${pages}`, 696, 178, 24, '#b9c2d6', 'right');
+    write_(c, this.article.title, 24, 178, 36, INK, 'left', 560);
+    write_(c, `${this.page + 1}/${pages}`, 696, 178, 24, MUTED, 'right');
     let y = 222;
     if (img && this.page === 0) { picture(c, img, 24, 206, 672, 220, true); y = 450; }
     const from = this.page ? first + (this.page - 1) * per : 0;
@@ -311,21 +313,21 @@ class Weather extends App {
   }
   paint(c, hot) {
     if (this.results.length) { this.results.forEach((p, i) => drawRow(c, this.regions.find(a => a.k === 'row:' + i), hot, p.name, p.where)); return; }
-    if (!this.data) { if (!this.message) write_(c, 'Tap “Choose city”.', 360, 360, 28, '#b9c2d6', 'center'); return; }
+    if (!this.data) { if (!this.message) write_(c, 'Tap “Choose city”.', 360, 360, 28, MUTED, 'center'); return; }
     const now = this.data.current, day = this.data.daily, [icon, word] = sky(now.weather_code);
-    write_(c, this.city.name, 360, 186, 38, '#fff', 'center', 660);
-    write_(c, `${icon} ${Math.round(now.temperature_2m)}°C`, 360, 272, 92, '#fff', 'center');
-    write_(c, `${word} · feels like ${Math.round(now.apparent_temperature)}°`, 360, 346, 30, '#fff', 'center');
-    write_(c, `Humidity ${now.relative_humidity_2m}% · Wind ${Math.round(now.wind_speed_10m)} km/h`, 360, 388, 25, '#b9c2d6', 'center');
+    write_(c, this.city.name, 360, 186, 38, INK, 'center', 660);
+    write_(c, `${icon} ${Math.round(now.temperature_2m)}°C`, 360, 272, 92, INK, 'center');
+    write_(c, `${word} · feels like ${Math.round(now.apparent_temperature)}°`, 360, 346, 30, INK, 'center');
+    write_(c, `Humidity ${now.relative_humidity_2m}% · Wind ${Math.round(now.wind_speed_10m)} km/h`, 360, 388, 25, MUTED, 'center');
     day.time.forEach((t, i) => {
       const x = 18 + i * 138;
-      card(c, x, 420, 130, 180, '#ffffff18');
-      write_(c, i ? new Date(t + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' }) : 'Today', x + 65, 448, 25, '#fff', 'center');
-      write_(c, sky(day.weather_code[i])[0], x + 65, 498, 46, '#fff', 'center');
-      write_(c, `${Math.round(day.temperature_2m_max[i])}°`, x + 65, 547, 28, '#fff', 'center');
-      write_(c, `${Math.round(day.temperature_2m_min[i])}°`, x + 65, 580, 23, '#b9c2d6', 'center');
+      card(c, x, 420, 130, 180, i ? '#ffffffb8' : '#FFE2B5', 28);
+      write_(c, i ? new Date(t + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' }) : 'Today', x + 65, 448, 25, INK, 'center');
+      write_(c, sky(day.weather_code[i])[0], x + 65, 498, 46, INK, 'center');
+      write_(c, `${Math.round(day.temperature_2m_max[i])}°`, x + 65, 547, 28, INK, 'center');
+      write_(c, `${Math.round(day.temperature_2m_min[i])}°`, x + 65, 580, 23, MUTED, 'center');
     });
-    write_(c, 'Weather data: Open-Meteo.com', 360, 614, 18, '#b9c2d6', 'center');
+    write_(c, 'Weather data: Open-Meteo.com', 360, 614, 18, MUTED, 'center');
   }
 }
 
@@ -376,8 +378,8 @@ class Radio extends App {
   }
   paint(c, hot) {
     this.shown().forEach((s, i) => drawRow(c, this.regions.find(a => a.k === 'row:' + i), hot, s.name, s.sub));
-    if (!this.results.length && !this.message) write_(c, 'Pick a type above, or search.', 360, 380, 28, '#b9c2d6', 'center');
-    if (this.now) write_(c, `${this.status}: ${this.now.name}`, 360, 606, 23, '#fff', 'center', 660);
+    if (!this.results.length && !this.message) write_(c, 'Pick a type above, or search.', 360, 380, 28, MUTED, 'center');
+    if (this.now) write_(c, `${this.status}: ${this.now.name}`, 360, 606, 23, INK, 'center', 660);
   }
 }
 
@@ -418,11 +420,11 @@ class Photos extends App {
     }
     this.shown().forEach((p, i) => {
       const a = this.regions.find(x => x.k === 'row:' + i), img = this.photo(p);
-      card(c, a.x, a.y, a.w, a.h, '#0006');
+      card(c, a.x, a.y, a.w, a.h, '#14304a26');
       if (img) picture(c, img, a.x, a.y, a.w, a.h);
-      if (hot === a.k) { c.beginPath(); c.roundRect(a.x, a.y, a.w, a.h, 10); c.lineWidth = 6; c.strokeStyle = '#fff'; c.stroke(); }
+      if (hot === a.k) { c.beginPath(); c.roundRect(a.x, a.y, a.w, a.h, 10); c.lineWidth = 6; c.strokeStyle = BRAND.orange; c.stroke(); }
     });
-    if (!this.list.length && !this.message) { write_(c, 'No photos yet.', 360, 340, 32, '#fff', 'center'); write_(c, 'Exit, then tap “Add photos” on the start screen.', 360, 392, 26, '#b9c2d6', 'center'); }
+    if (!this.list.length && !this.message) { write_(c, 'No photos yet.', 360, 340, 32, INK, 'center'); write_(c, 'Exit, then tap “Add photos” on the start screen.', 360, 392, 26, MUTED, 'center'); }
   }
 }
 

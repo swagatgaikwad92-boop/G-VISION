@@ -40,8 +40,5 @@ export const MENUS = {
   settings: ['One / two eyes', 'Smaller', 'Bigger', 'Closer', 'Apart', 'Hand lines', 'Back']
 };
 export const APP_KINDS = { YouTube: 'youtube', Wiki: 'wiki', Maps: 'maps', Weather: 'weather', Radio: 'radio', Photos: 'photos', Paint: 'paint', Clock: 'clock', Calc: 'calc', Notes: 'notes' };
-// wheel items in the wheel's own 0..1 square
-export const wheelSpots = page => MENUS[page].map((name, i, all) => {
-  const a = i / all.length * 2 * Math.PI - Math.PI / 2;
-  return { name, u: 0.5 + Math.cos(a) * 0.37, v: 0.5 + Math.sin(a) * 0.37, r: 0.13 };
-});
+// Home grid: items in the menu's own 0..1 square
+export const wheelSpots = page => MENUS[page].map((name, i) => ({ name, u: 0.14 + (i % 4) * 0.24, v: i < 4 ? 0.39 : 0.66, r: 0.12 }));

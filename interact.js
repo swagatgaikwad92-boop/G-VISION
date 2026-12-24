@@ -38,6 +38,7 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
     const f = S.heading(cam), c = Math.cos(angle), s = Math.sin(angle), eye = S.position(cam);
     o.pos = S.add(eye, [(f[0] * c - f[2] * s) * distance, 0, (f[0] * s + f[2] * c) * distance]);
     o.q = S.facing(o.pos, eye);
+    o.goal = null;
     o.dirty = true; // needs a new anchor
   }
 
@@ -72,6 +73,19 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
     o.pos[1] -= 0.25;
   }
 
+  // a near miss counts: snap to the closest button within a few millimetres
+  const SNAP = 22;
+  function nearest(kind, u, v) {
+    const P = PANELS[kind], x = u * P.w, y = v * P.h;
+    let best = null, gap = SNAP;
+    for (const a of P.regions) {
+      if (['art', 'video', 'map', 'bar', 'grip'].includes(a.k)) continue;
+      const d = Math.hypot(Math.max(a.x - x, 0, x - a.x - a.w), Math.max(a.y - y, 0, y - a.y - a.h));
+      if (d < gap) { best = a; gap = d; }
+    }
+    return best;
+  }
+
   // nearest thing under a ray
   function pick(origin, dir) {
     let best = null;
@@ -82,7 +96,7 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
         if (t > 0 && S.len(S.sub(S.add(origin, S.scale(dir, t)), o.pos)) < o.w / 2 + 0.02 && (!best || t < best.t)) best = { o, t, k: 'orb' };
       } else {
         const h = S.hitPlane(o, origin, dir);
-        if (h?.inside && (!best || h.t < best.t)) best = { o, ...h, k: regionAt(o.kind, h.u, h.v)?.k ?? null };
+        if (h?.inside && (!best || h.t < best.t)) best = { o, ...h, k: (regionAt(o.kind, h.u, h.v) || nearest(o.kind, h.u, h.v))?.k ?? null };
       }
     }
     return best;
@@ -151,10 +165,8 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
       return;
     }
     const t = clamp(action.t * depth ** 1.5, 0.35, 5), eye = S.position(cam);
-    o.pos = S.add(S.add(eye, S.scale(S.ray(cam, s.mid), t)), action.offset);
-    if (o.kind !== 'orb') o.q = S.facing(o.pos, eye);
-    o.dirty = true;
-    action.trail = [...action.trail.filter(p => s.now - p.time < 180), { pos: o.pos, time: s.now }];
+    o.goal = S.add(S.add(eye, S.scale(S.ray(cam, s.mid), t)), action.offset); // tick() glides there
+    action.trail = [...action.trail.filter(p => s.now - p.time < 180), { pos: o.goal, time: s.now }];
   }
 
   function end(now) {
@@ -200,7 +212,7 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
         if (progress === 1) {
           latched = true; progress = bunchSince = 0; click(700);
           wheel.open = !wheel.open;
-          if (wheel.open) { wheel.size = clamp(s.palm * 1.8, 0.3, 0.4); wheel.page = 'main'; wheel.uv = { x: clamp(s.palmAt.x, 0.3, 0.7), y: 0.5 }; attachWheel(cam); }
+          if (wheel.open) { wheel.size = clamp(s.palm * 2.7, 0.54, 0.62); wheel.page = 'main'; wheel.uv = { x: clamp(s.palmAt.x, 0.3, 0.7), y: 0.5 }; attachWheel(cam); }
         }
       }
       return;
@@ -211,7 +223,7 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
       if (armed && s.ratio < PINCH_START) { pinched = started = true; release = 0; }
     } else {
       release = s.ratio > PINCH_END ? release + 1 : 0;
-      if (release >= 2) { pinched = false; ended = true; }
+      if (release >= 2 || s.ratio > 0.65) { pinched = false; ended = true; } // a wide-open pinch lets go at once
     }
 
     if (wheel.open) {
@@ -259,6 +271,15 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
   // every rendered frame
   function tick(cam, dt) {
     if (wheel.open && tracked) attachWheel(cam);
+    // hand readings arrive slower than frames: move dragged windows a little on every frame
+    for (const w of items.values()) {
+      if (!w.goal) continue;
+      const step = S.sub(w.goal, w.pos);
+      if (S.len(step) < 0.003) { w.pos = w.goal; w.goal = null; }
+      else w.pos = S.add(w.pos, S.scale(step, 1 - Math.exp(-22 * dt)));
+      if (w.kind !== 'orb') w.q = S.facing(w.pos, S.position(cam));
+      w.dirty = true;
+    }
     const o = items.get('orb');
     if (o?.vel) {
       o.pos = S.add(o.pos, S.scale(o.vel, dt));

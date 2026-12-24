@@ -98,7 +98,7 @@ function surface(name, key, draw) {
 
 function textureFor(o) {
   const w = run.world, hot = w.hover?.kind === o.kind ? w.hover.k : null;
-  if (o.kind === 'wheel') return surface('wheel', `${o.page}${o.hover}`, c => drawWheel(c, o.page, o.hover));
+  if (o.kind === 'wheel') return surface('wheel', `${o.page}${o.hover}${new Date().getMinutes()}`, c => drawWheel(c, o.page, o.hover));
   if (o.kind === 'orb') return surface('orb', `${!!hot}${o.chosen}`, c => drawOrb(c, !!hot, o.chosen));
   const app = APPS[o.kind];
   const changes = app ? `${app.version}|${state.version}|${state.message}` : o.kind === 'paint' ? state.version : apps.signature(o.kind);
@@ -207,7 +207,7 @@ function syncAnchors(frame) {
   for (const o of world.items.values()) {
     let a = anchors.get(o);
     if (!a) anchors.set(o, a = { anchor: null, version: 0, pending: false });
-    const moving = world.action?.o === o || o.vel;
+    const moving = world.action?.o === o || o.vel || o.goal;
     if (o.dirty && a.anchor) { a.anchor.delete(); a.anchor = null; }
     if (o.dirty) { a.version++; o.dirty = false; a.wanted = o.open; }
     if (a.wanted && !moving && !a.anchor && !a.pending && o.open) {
