@@ -1,8 +1,7 @@
 // All five fingertips together opens a round menu. Point to hover, quick pinch to select.
-const MENUS = {
-  main: ['YouTube', 'Paint', 'Recenter', 'Settings', 'Exit'],
-  settings: ['One / two eyes', 'Smaller', 'Bigger', 'Closer', 'Apart', 'Back']
-};
+import { MENUS as ALL } from './layout.js';
+// the room-locked apps exist only in spatial mode
+const MENUS = { main: ['YouTube', 'Paint', 'Recenter', 'Settings', 'Exit'], settings: ALL.settings.filter(n => n !== 'Hand lines') };
 let page = null, centre = { x: .5, y: .5 }, since = 0, latched = false, progress = 0;
 let hover = null, pressed = null, pressedAt = 0, pinched = false, armed = false;
 let lastBunch = 0;
@@ -24,13 +23,13 @@ export function render(eyes) {
       layer.dataset.page = page;
     }
     layer.classList.toggle('open', !!page);
-    const m = Math.min(e.w, e.h), size = m * .14, n = layer.children.length;
+    const m = Math.min(e.w, e.h), size = m * .115, n = layer.children.length;
     [...layer.children].forEach((el, i) => {
       const a = (i / n) * 2 * Math.PI - Math.PI / 2;
       Object.assign(el.style, {
         width: size + 'px', height: size + 'px', fontSize: size * .19 + 'px',
-        left: centre.x * e.w + Math.cos(a) * m * .23 - size / 2 + 'px',
-        top: centre.y * e.h + Math.sin(a) * m * .23 - size / 2 + 'px'
+        left: centre.x * e.w + Math.cos(a) * m * .17 - size / 2 + 'px',
+        top: centre.y * e.h + Math.sin(a) * m * .17 - size / 2 + 'px'
       });
       el.classList.toggle('hover', hover === i && pressed === null);
       el.classList.toggle('pinch', pressed === i);

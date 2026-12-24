@@ -1,46 +1,107 @@
-# G-VISION
+# G-VISION Stage 8.3
 
-A phone-first spatial workspace prototype for Android. Designed to be hosted as a static site on GitHub Pages.
+## Faster tracking (8.3)
+- Camera frames go to the tracker with fewer steps, and as soon as they are ready.
+- Dots are predicted slightly ahead to hide the remaining delay.
+- "Speed info" now shows the camera-to-dot delay in ms.
 
-## What build 0.1 includes
-- Camera Space: rear-camera background with floating glass UI panels.
-- Touch drag: move panels around the screen.
-- Add / reset / close panels.
-- Optional hand tracking: MediaPipe Hand Landmarker detects a thumb-index pinch and lets you move a panel.
-- Room AR: optional WebXR immersive AR session using ARCore in compatible Android Chrome browsers. It renders three floating 3D panels in front of the tracked device.
+## Stage 8.2
 
-## Important distinction
-Camera Space is a camera-backed overlay, not true world-anchored AR. Room AR is the actual WebXR/ARCore path. Browser/device support is checked at runtime; if it is unavailable, Camera Space still works.
+## Speed (8.2)
+- Draws about half as many pixels by default ("Sharp / Fast" in More switches back).
+- Smaller hand-tracking image, paced to the phone. Dots glide between readings.
+- Hand outline is off by default and no longer glows ("Hand lines").
+- "Speed info" in More shows screen fps, hand readings per second and which tracker mode is running.
+- Phone AR normally tops out around 30 fps.
 
-## Deploy from your phone
-1. Create a public GitHub repository named `g-vision` (or any name you like).
-2. Upload `index.html` and this `README.md` to the repository root.
-3. Open **Settings → Pages**.
-4. Under **Build and deployment**, choose **Deploy from a branch**.
-5. Select `main` and `/ (root)`, then Save.
-6. Wait for GitHub Pages to publish the site. Open the HTTPS URL in Chrome on your Vivo V25.
+## Stage 8.1
 
-## Device setup
-- Use Chrome for Android.
-- Allow camera permission when prompted.
-- For Room AR, install/update **Google Play Services for AR** and ensure it is enabled.
-- Open the site over HTTPS. WebXR requires a secure context.
-- If Room AR is unavailable, use Camera Space and touch controls.
+## Fixed in 8.1
+- A crash in hand tracking ("Aborted()") now restarts it: first on the processor, then on the page itself.
+- Messages are small, in the bottom-left corner, and disappear by themselves.
 
-## Hand control
-Tap **Enable hand control**. Allow camera access. Hold your hand in view of the active camera (normally the rear camera while viewing your room), pinch thumb and index finger, and move your hand to drag a panel. Hand tracking is optional and may be slower on some devices. Touch drag always remains available.
+Upload all files again, close the site fully, and reopen it.
 
-## Privacy
-The app requests camera access only after you tap the start/control buttons. Camera streams are processed in the browser; this project contains no upload endpoint and does not send camera footage to a server. MediaPipe's model and runtime are downloaded from their public CDNs when hand control is enabled.
+## New in Stage 8
+- Apps that run inside their own windows: YouTube (with search), Wiki, Maps, Weather, Radio, Photos.
+- In-world keyboard.
+- Icon ring. Hold five fingertips together to open or close it (same as before).
+- Point and hold still for about 1 second to click. Pinch still works.
+- − / + buttons on every window.
+- Thin hand outline (turn off with "Hand lines" in More).
 
-## Current limitations
-- YouTube and Spotify buttons open their websites; they do not embed unrestricted playback in floating panels.
-- Camera Space panels are screen overlays and do not stay fixed to physical room surfaces.
-- Room AR currently places a simple 3D dashboard in front of the phone. It does not yet include persistent anchors, occlusion, room mapping, or real hand tracking inside the WebXR session.
-- Mobile browser support and performance vary. This is an experimental prototype, not an operating-system replacement.
+## Install
+Upload **all** files to the same HTTPS site (GitHub Pages), replacing Stage 7. New files: `webapps.js`, `store.js`.
+Then close the site fully and open it again.
 
-## Architecture
-- `index.html`: app UI, camera access, touch interactions, MediaPipe hand tracking, and WebXR renderer.
-- Three.js: renders the optional immersive AR dashboard.
-- MediaPipe Tasks Vision: optional hand landmark detection.
-- GitHub Pages: static HTTPS hosting.
+## YouTube search key (one time)
+1. Open https://console.cloud.google.com and create a project.
+2. In "APIs & Services" > "Library", enable **YouTube Data API v3**.
+3. In "Credentials", choose "Create credentials" > "API key".
+4. Restrict the key: website `https://YOURNAME.github.io/*`, API = YouTube Data API v3.
+5. Paste it on the G-VISION start screen. It is saved on the phone. **Do not put it in the GitHub files.**
+
+The free limit is 100 searches a day. Without a key, typed or pasted video links still play.
+
+## Test on the phone (one eye first, then headset)
+1. YouTube: search, open a video. Does the picture appear and play? Try −10, +10, sound.
+2. Radio: tap Hindi, pick a station. Do you hear it?
+3. Maps: search a city, pinch the map and drag, zoom.
+4. Weather and Wiki: search something.
+5. Photos: add photos on the start screen first.
+6. Point at a button and hold still. Does it click? Too fast or too slow?
+
+## Not included
+- Installed Android apps (WhatsApp, Spotify, Instagram) cannot run inside a web page.
+- A general web browser: most sites refuse to be shown inside another page.
+- Air drawing, stock charts, two-hand resize: later.
+- The new apps are in spatial mode only.
+
+---
+# G-VISION Stage 7
+
+## New in Stage 7
+- Hand detection runs in a background worker, so it no longer stalls the picture.
+- AR view is drawn at full screen resolution. The AR camera's own resolution is set by ARCore and Chrome.
+- Smaller hand menu (sized from your palm) and compact button bar.
+- White grab bar under each window.
+- Clock with stopwatch, Calculator and Notes (spatial mode only).
+
+# Stage 6: world-locked spatial mode
+
+## Install
+1. Upload **all** files to the same HTTPS site you used for Stage 5.
+2. On the Vivo V25, update **Chrome** and **Google Play Services for AR** in the Play Store.
+3. Turn auto-rotate on. Open the site, paste a YouTube link (optional), tap **Enter spatial mode**, allow the camera.
+
+## What changed
+| Stage 5 | Stage 6 |
+|---|---|
+| Window stored a compass direction only | Window has a 3D position and orientation, plus an ARCore anchor |
+| Gyroscope rotation only | ARCore position and rotation (6DoF) through WebXR `immersive-ar` |
+| Flat card moved across the screen | Surface drawn in perspective from the camera pose |
+| `getUserMedia` camera | AR camera image (WebXR `camera-access`), also fed to hand tracking |
+
+Without AR support the app starts the old Stage 5 behaviour, marked **ROTATION ONLY · NOT WORLD-LOCKED**.
+
+Files: new `spatial.js`, `interact.js`, `xr.js`, `panels.js`, `layout.js`, `hands.js`, `paint.js`.
+`gestures.js` is unchanged; `windows.js`, `menu.js`, `app.js`, `index.html`, `sw.js` are adjusted.
+
+## Phone acceptance test
+Do it first without the headset, with **One / two eyes** set to one eye.
+1. Enter, look ahead, move the phone slowly for a few seconds, tap **YouTube**. Does the video play?
+2. Turn 90°, then 180°, then back. The screen should be where you left it.
+3. Step sideways and closer. It should shift and grow like a real object. Note any drift in cm.
+4. Cover the camera. A red warning should appear and screens should hide. Uncover it.
+5. Pinch-drag the title bar, look away and back.
+6. Bunch five fingertips to open the wheel, take your hand away, turn: the wheel stays in the room.
+7. Check that fingertip dots sit on your real fingertips.
+8. Switch to two eyes and try the headset. The camera lens must stay uncovered.
+
+## Limits
+- Positions are kept for one session only. After **Exit**, place screens again.
+- ARCore drifts in dim light and in front of plain walls or glass.
+- The real world is seen through one camera, so only virtual objects have stereo depth.
+- No headset lens-distortion correction (Stage 5 had none either).
+- Screens do not hide behind real furniture or your hand (no occlusion).
+- Hand distance is estimated from palm size.
