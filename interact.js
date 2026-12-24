@@ -44,7 +44,7 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
 
   function open(kind, cam) {
     let o = items.get(kind);
-    if (o?.open) { o.open = false; o.dirty = true; if (action?.o === o) action = null; APPS[kind]?.closed(); return o; }
+    if (o?.open) { if (o.big) unbig(o); o.open = false; o.dirty = true; if (action?.o === o) action = null; APPS[kind]?.closed(); return o; }
     if (!cam) return null;
     if (!o) { o = { kind, attach: 'world' }; setSize(o, PANELS[kind].metres); items.set(kind, o); }
     o.open = true;
@@ -57,8 +57,25 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
     return o;
   }
 
+  const view = { x: 0.6, y: 0.4 }; // half the visible width and height at 1 m, set by the renderer
+  // cinema size: far away and huge. Press again to put the window back.
+  function unbig(o) { setSize(o, o.big.w); o.pos = o.big.pos; o.q = o.big.q; o.big = null; o.goal = null; o.dirty = true; if (APPS[o.kind]) { APPS[o.kind].cinema = false; APPS[o.kind].changed(); } }
+  function big(o, cam) {
+    if (o.big) return unbig(o);
+    for (const other of items.values()) if (other.big) unbig(other);
+    o.big = { w: o.w, pos: [...o.pos], q: [...o.q] };
+    // fill the view: as wide as fits, without the buttons dropping off the bottom
+    const far = 2.3, tall = APPS[o.kind]?.watching ? 660 : PANELS[o.kind].h;
+    setSize(o, clamp(Math.min(2 * far * view.x * 0.92 * 720 / 688, 2 * far * view.y * 0.94 * 720 / tall), 1, 5));
+    place(o, cam, 0, far);
+    if (APPS[o.kind]) { APPS[o.kind].cinema = true; APPS[o.kind].changed(); }
+  }
+  // while one window is in cinema size the others step out of the way
+  const visible = () => { const all = [...items.values()].filter(o => o.open), one = all.filter(o => o.big); return one.length ? one : all; };
+
   function bring(cam) {
     if (!cam) return;
+    for (const o of items.values()) if (o.big) unbig(o);
     const live = [...items.values()].filter(o => o.open);
     const panels = live.filter(o => o.kind !== 'orb');
     panels.forEach((o, i) => place(o, cam, (i - (panels.length - 1) / 2) * 0.7));
@@ -89,8 +106,7 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
   // nearest thing under a ray
   function pick(origin, dir) {
     let best = null;
-    for (const o of items.values()) {
-      if (!o.open) continue;
+    for (const o of visible()) {
       if (o.kind === 'orb') {
         const t = S.dot(S.sub(o.pos, origin), dir);
         if (t > 0 && S.len(S.sub(S.add(origin, S.scale(dir, t)), o.pos)) < o.w / 2 + 0.02 && (!best || t < best.t)) best = { o, t, k: 'orb' };
@@ -111,9 +127,11 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
     const h = S.hitPlane(o, S.position(cam), S.ray(cam, p));
     return h && { x: h.u * PANELS[o.kind].w, y: h.v * PANELS[o.kind].h };
   };
+  let tapCam = null; // the camera of the latest hand reading
   function tap(o, k) {
     click(990);
     if (k === 'close') open(o.kind);
+    else if (k === 'big') big(o, tapCam);
     else if (k === 'smaller' || k === 'bigger') { setSize(o, clamp(o.w * (k === 'bigger' ? 1.18 : 1 / 1.18), 0.3, 2)); o.dirty = true; }
     else if (APPS[o.kind]) APPS[o.kind].press(k);
     else if (o.kind === 'paint') press(k);
@@ -138,6 +156,11 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
 
   function move(s, cam) {
     const { o, type } = action;
+    if (type === 'air') { // hand nearer or farther (its size) moves the line in depth
+      action.t += (clamp(0.7 * (action.palm / s.palm) ** 1.3, 0.3, 2.5) - action.t) * 0.3;
+      APPS.air.extend(S.add(S.position(cam), S.scale(S.ray(cam, s.mid), action.t)));
+      return;
+    }
     if (type === 'draw') {
       const p = artPoint(o, cam, s.mid);
       if (p) { stroke(action.last, p); action.last = p; }
@@ -170,7 +193,7 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
   }
 
   function end(now) {
-    if (action?.o.kind === 'orb') {
+    if (action?.o?.kind === 'orb') {
       const a = action.trail[0], b = action.trail.at(-1);
       if (action.dragging && a && b.time > a.time) {
         const vel = S.scale(S.sub(b.pos, a.pos), 1000 / (b.time - a.time));
@@ -200,7 +223,7 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
 
   // one hand sample. `cam` is the camera pose of the frame the hand was seen in.
   function hand(s, cam) {
-    tracked = true;
+    tracked = true; tapCam = cam;
     if (s.bunched) lastBunch = s.now;
     else if (s.now - lastBunch > 250) { bunchSince = progress = 0; latched = false; }
     if (s.bunched) {
@@ -249,8 +272,12 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
     }
 
     const hit = pick(S.position(cam), S.ray(cam, s.pointer));
-    // a first pinch on empty space creates the "Drag me" disc
-    if (started && !hit && !items.has('orb')) { makeOrb(cam); click(880); onBegin(); return; }
+    // with Air Draw open, a pinch in empty space draws
+    if (started && !hit && items.get('air')?.open && !visible().some(o => o.big)) {
+      action = { type: 'air', o: null, palm: s.palm, t: 0.7 };
+      APPS.air.start(S.add(S.position(cam), S.scale(S.ray(cam, s.mid), action.t)));
+      click(660); onBegin();
+    }
     if (!pinched) hover = hit ? { kind: hit.o.kind, k: hit.k } : null;
     if (started && hit) begin(hit, s, cam);
     if (!pinched && !ended) {
@@ -290,7 +317,7 @@ export function createWorld({ click = () => {}, act = () => {}, onBegin = () => 
   }
 
   return {
-    items, wheel, open, bring, hand, handLost, tick, place,
+    items, wheel, view, open, bring, big, visible, hand, handLost, tick, place,
     get hover() { return hover; }, get dwell() { return dwell.progress; }, get action() { return action; }, get progress() { return progress; },
     get pinching() { return pinched; }, state
   };

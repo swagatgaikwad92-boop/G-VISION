@@ -1,4 +1,14 @@
-# G-VISION Stage 9
+# G-VISION Stage 10
+
+## New (files added: voice.js)
+- Brighter camera picture, with Brighter / Dimmer in More and Settings.
+- Cinema: the ⤢ button on any window makes it huge and dims the room. Press again to return.
+- Air Draw: open it, then pinch in empty space. Lines stay in the room.
+- Voice: tap "Allow voice" on the start screen once. Then use Voice on Home, or the mic key on the keyboard.
+  Say: "open maps", "search YouTube for lofi music", "big screen", "bring here", "close everything", "brighter", "pause".
+- The "Drag me" test disc is gone.
+
+## Stage 9
 
 ## Look and movement
 - Brand colour orange #FF6F20, blue #0072B8, with pastel glass windows. Colours live in `theme.js` (new file).

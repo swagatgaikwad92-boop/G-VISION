@@ -4,6 +4,7 @@ import { state, setVideo } from './paint.js';
 import * as photoStore from './store.js';
 
 import { BRAND, INK, MUTED, button } from './theme.js';
+import { listen } from './voice.js';
 
 const r = (k, x, y, w, h, label, quiet) => ({ k, x, y, w, h, label, quiet });
 export const VIDEO = r('video', 16, 150, 688, 387, '', true);
@@ -52,7 +53,7 @@ function picture(c, img, x, y, w, h, contain) {
 const KEYS = [];
 [['1234567890', 250, 18], ['qwertyuiop', 322, 18], ['asdfghjkl-', 394, 18], ['zxcvbnm,.\'', 466, 18]].forEach(([row, y, x]) =>
   [...row].forEach((k, i) => KEYS.push(r('key:' + k, x + i * 69, y, 64, 66, k))));
-KEYS.push(r('type:cancel', 18, 546, 150, 70, 'Cancel'), r('type:space', 176, 546, 264, 70, 'space'),
+KEYS.push(r('type:cancel', 18, 546, 150, 70, 'Cancel'), r('type:space', 176, 546, 164, 70, 'space'), r('type:mic', 348, 546, 92, 70, '🎤'),
   r('type:del', 448, 546, 100, 70, '⌫'), r('type:go', 556, 546, 146, 70, 'Search'));
 
 // ---------- shared behaviour: status line, typing, list of results ----------
@@ -91,6 +92,7 @@ class App {
     else if (k === 'type:cancel') this.typing = false;
     else if (k === 'type:del') this.query = this.query.slice(0, -1);
     else if (k === 'type:space') this.query += ' ';
+    else if (k === 'type:mic') listen(words => { this.query = words.slice(0, 80); this.heard = ''; this.changed(); }, note => { this.heard = note; this.changed(); });
     else if (k === 'type:go') { const q = this.query.trim(); this.typing = false; if (q) this.search(q); }
     else if (k.startsWith('key:')) { if (this.query.length < 80) this.query += k.slice(4); }
     else this.action(k);
@@ -99,6 +101,7 @@ class App {
   draw(c, hot) {
     if (this.typing) {
       card(c, 18, 110, 684, 100, '#ffffffd0', 28);
+      if (this.heard) write_(c, this.heard, 360, 648, 24, MUTED, 'center', 660);
       write_(c, (this.query || this.hint) + (this.query ? '|' : ''), 40, 160, 34, this.query ? INK : MUTED, 'left', 640);
       return;
     }
@@ -131,9 +134,9 @@ class YouTube extends App {
   setKey(k) { write('gv-ytkey', k.trim()); this.changed(); }
   showPlayer() { this.watching = true; this.typing = false; this.message = ''; this.changed(); }
   view() {
-    if (this.watching) return [searchButton('Search'), VIDEO,
+    if (this.watching) return [...(this.cinema ? [] : [searchButton('Search')]), VIDEO,
       r('back10', 18, 552, 130, 66, '−10 s'), r('play', 156, 552, 250, 66, 'Play / Pause'), r('fwd10', 414, 552, 130, 66, '+10 s'),
-      r('mute', 552, 552, 150, 66, state.muted ? 'Sound off' : 'Sound on'), r('list', 18, 626, 684, 58, 'Back to results')];
+      r('mute', 552, 552, 150, 66, state.muted ? 'Sound off' : 'Sound on'), this.cinema ? r('big', 18, 626, 684, 58, 'Leave cinema') : r('list', 18, 626, 684, 58, 'Back to results')];
     const list = [searchButton('Search YouTube'), ...rows(this.shown().length, 156, 100)];
     if (this.results.length > 4) list.push(r('prev', 18, 566, 336, 58, '‹ Previous'), r('next', 366, 566, 336, 58, 'Next ›'));
     if (state.video) list.push(r('player', 18, 634, 684, 52, 'Back to video'));
@@ -428,5 +431,37 @@ class Photos extends App {
   }
 }
 
-export const youtube = new YouTube(), radio = new Radio();
-export const APPS = { youtube, wiki: new Wiki(), maps: new Maps(), weather: new Weather(), radio, photos: new Photos() };
+// ---------- Air Draw: glowing lines that stay in the room ----------
+const INKS = [BRAND.orange, BRAND.blue, BRAND.yellow, BRAND.sky, '#FF4F8B', '#FFFFFF'];
+class AirDraw extends App {
+  title = 'Air Draw'; metres = 0.45; card = 420; strokes = []; colour = BRAND.orange; thick = false;
+  view() {
+    return [...INKS.map((c, i) => r('ink:' + c, 30 + i * 112, 160, 100, 100, '', true)),
+      r('thick', 18, 300, 224, 80, this.thick ? 'Thick line' : 'Thin line'), r('undo', 250, 300, 222, 80, 'Undo'), r('wipe', 480, 300, 222, 80, 'Clear')];
+  }
+  action(k) {
+    if (k.startsWith('ink:')) this.colour = k.slice(4);
+    else if (k === 'thick') this.thick = !this.thick;
+    else if (k === 'undo') this.strokes.pop();
+    else if (k === 'wipe') this.strokes = [];
+  }
+  start(point) {
+    this.strokes.push({ colour: this.colour, width: this.thick ? 0.014 : 0.006, points: [point] });
+    if (this.strokes.length > 150) this.strokes.shift();
+  }
+  extend(point) {
+    const line = this.strokes.at(-1), last = line?.points.at(-1);
+    if (last && Math.hypot(point[0] - last[0], point[1] - last[1], point[2] - last[2]) > 0.008 && line.points.length < 600) line.points.push(point);
+  }
+  paint(c, hot) {
+    write_(c, 'Pinch in empty space and move your hand.', 360, 116, 28, MUTED, 'center');
+    for (const a of this.regions.filter(a => a.k.startsWith('ink:'))) {
+      const col = a.k.slice(4), on = col === this.colour;
+      c.beginPath(); c.arc(a.x + 50, a.y + 50, on || hot === a.k ? 48 : 40, 0, 7); c.fillStyle = col; c.fill();
+      c.lineWidth = on ? 8 : 3; c.strokeStyle = on ? INK : '#fff'; c.stroke();
+    }
+  }
+}
+
+export const youtube = new YouTube(), radio = new Radio(), air = new AirDraw();
+export const APPS = { youtube, wiki: new Wiki(), maps: new Maps(), weather: new Weather(), radio, photos: new Photos(), air };

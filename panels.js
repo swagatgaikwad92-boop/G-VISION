@@ -10,14 +10,18 @@ const PRIMARY = ['type', 'type:go', 'play', 'start', '=', 'toggle'];
 export function drawPanel(canvas, kind, hover) {
   const p = PANELS[kind], c = canvas.getContext('2d');
   canvas.width = p.w; canvas.height = p.h;
-  glass(c, 2, 2, p.w - 4, p.card - 4, 44);
-  // title
-  c.beginPath(); c.arc(42, 43, 10, 0, 7); c.fillStyle = hover === 'bar' ? BRAND.blue : BRAND.orange; c.fill();
-  text(c, p.title, 66, 45, 32, INK, 'left', 700);
   const app = APPS[kind];
+  // cinema view: nothing but the video and its buttons float in the room
+  const bare = !!(app?.cinema && app.watching && !app.typing);
+  if (!bare) {
+    glass(c, 2, 2, p.w - 4, p.card - 4, 44);
+    c.beginPath(); c.arc(42, 43, 10, 0, 7); c.fillStyle = hover === 'bar' ? BRAND.blue : BRAND.orange; c.fill();
+    text(c, p.title, 66, 45, 32, INK, 'left', 700);
+  }
   if (app) app.draw(c, hover);
   else apps.draw(c, kind, (t, x, y, size, align) => text(c, t, x, y, size, INK, align));
-  for (const a of p.regions) {
+  for (const [i, a] of p.regions.entries()) {
+    if (bare && i < 5) continue;
     if (a.pill) { // grab bar floating under the window
       box(c, a.x + 30, a.y + 14, a.w - 60, hover === 'bar' ? 20 : 14, 10, hover === 'bar' ? BRAND.orange : 'rgba(255,255,255,.92)');
       continue;
@@ -34,30 +38,30 @@ export function drawPanel(canvas, kind, hover) {
       const on = !state.erasing && a.k === state.colour;
       c.lineWidth = on || hot ? 6 : 2; c.strokeStyle = on || hot ? INK : '#fff'; c.stroke();
     } else {
-      const round = a.k === 'close' || a.k === 'smaller' || a.k === 'bigger';
+      const round = a.k === 'big' || a.k === 'close' || a.k === 'smaller' || a.k === 'bigger';
       const on = (state.erasing && a.k === 'Erase') || +a.k === state.width;
       button(c, a, { hot, primary: PRIMARY.includes(a.k) || on, radius: round ? a.h / 2 : 20, tint: a.k === 'close' && !hot ? '#FFD9C2' : undefined });
       const label = { close: '✕', grip: '◢', 3: 'Thin', 8: 'Mid', 22: 'Thick' }[a.k] ?? a.label ?? a.k;
-      text(c, label, cx, cy + 1, a.k === 'grip' ? 24 : a.k === 'smaller' || a.k === 'bigger' ? 38 : 28, a.k === 'grip' ? MUTED : INK, 'center', 600);
+      text(c, label, cx, cy + 1, a.k === 'grip' ? 24 : a.k === 'big' || a.k === 'smaller' || a.k === 'bigger' ? 38 : 28, a.k === 'grip' ? MUTED : INK, 'center', 600);
     }
   }
 }
 
 // ---------- Home: the menu that the five-fingertip hold opens ----------
-const SHORT = { 'One / two eyes': 'Eyes', Recenter: 'Bring', 'Hand lines': 'Lines' };
+const SHORT = { 'One / two eyes': 'Eyes', Recenter: 'Bring here', 'Hand lines': 'Lines' };
 export function drawWheel(canvas, page, hover) {
   const S = 512, c = canvas.getContext('2d');
   canvas.width = canvas.height = 768;
   c.scale(1.5, 1.5);
-  glass(c, 4, 96, 504, 342, 48);
-  text(c, page === 'settings' ? 'Settings' : 'G-VISION', 34, 136, 30, INK, 'left', 800);
-  c.beginPath(); c.arc(26 + (page === 'settings' ? 0 : 160), 136, page === 'settings' ? 0 : 6, 0, 7); c.fillStyle = BRAND.orange; c.fill();
+  glass(c, 4, 58, 504, 450, 48);
+  text(c, page === 'settings' ? 'Settings' : 'G-VISION', 34, 100, 30, INK, 'left', 800);
+  c.beginPath(); c.arc(26 + (page === 'settings' ? 0 : 160), 100, page === 'settings' ? 0 : 6, 0, 7); c.fillStyle = BRAND.orange; c.fill();
   const d = new Date(), two = n => String(n).padStart(2, '0');
-  text(c, `${two(d.getHours())}:${two(d.getMinutes())}`, 478, 136, 26, MUTED, 'right', 600);
+  text(c, `${two(d.getHours())}:${two(d.getMinutes())}`, 478, 100, 26, MUTED, 'right', 600);
   wheelSpots(page).forEach((w, i) => {
-    const hot = hover === i, size = hot ? 92 : 82, x = w.u * S, y = w.v * S;
+    const hot = hover === i, size = hot ? 84 : 74, x = w.u * S, y = w.v * S;
     tile(c, w.name, i, x - size / 2, y - size / 2, size, hot);
-    text(c, SHORT[w.name] || w.name, x, y + 60, 21, INK, 'center', hot ? 800 : 600);
+    text(c, SHORT[w.name] || w.name, x, y + 54, 20, INK, 'center', hot ? 800 : 600);
   });
 }
 

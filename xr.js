@@ -8,7 +8,8 @@ import { state, setVideo, youtubeApi } from './paint.js';
 import { loadTracker, restartTracker, trackerMode, makeHandReader, TIPS } from './hands.js';
 import { click } from './gestures.js';
 import * as apps from './apps.js';
-import { APPS, VIDEO, youtube, radio } from './webapps.js';
+import { APPS, VIDEO, youtube, radio, air } from './webapps.js';
+import { listen, parse } from './voice.js';
 
 export const supported = async () => {
   try { return !!(await navigator.xr?.isSessionSupported('immersive-ar')); } catch { return false; }
@@ -18,7 +19,8 @@ const IPD = 0.063;
 const $ = id => document.getElementById(id);
 let run = null; // everything belonging to the current session
 
-const prefs = { mono: false, size: 0.92, gap: 0, depth: true, lines: false, sharp: false, speed: false };
+const prefs = { mono: false, size: 0.92, gap: 0, depth: true, lines: false, sharp: false, speed: false, light: 2 };
+const LIGHT = [1, 0.85, 0.7, 0.57, 0.46]; // gamma for the camera picture; smaller = brighter
 const loadPrefs = () => { try { Object.assign(prefs, JSON.parse(localStorage.getItem('gv-view'))); } catch {} };
 const savePrefs = () => { try { localStorage.setItem('gv-view', JSON.stringify(prefs)); } catch {} };
 
@@ -44,11 +46,11 @@ void main() {
   gl_Position = corner[gl_VertexID];
 }`;
 const FS = `#version 300 es
-precision mediump float; uniform sampler2D tex; uniform bool panel; in vec2 uv; out vec4 colour;
+precision mediump float; uniform sampler2D tex; uniform bool panel; uniform float lift; uniform float dim; in vec2 uv; out vec4 colour;
 void main() {
   vec4 c = texture(tex, uv);
   if (panel && !gl_FrontFacing) c = vec4(vec3(0.08, 0.09, 0.13) * c.a, c.a); // blank back of a screen
-  colour = panel ? c : vec4(c.rgb, 1.0);
+  colour = panel ? c : vec4(pow(c.rgb, vec3(lift)) * dim, 1.0);
 }`;
 
 function makeRenderer(gl) {
@@ -61,16 +63,17 @@ function makeRenderer(gl) {
   }
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-  const u = Object.fromEntries(['corner', 'flipY', 'panel', 'tex'].map(n => [n, gl.getUniformLocation(program, n)]));
+  const u = Object.fromEntries(['corner', 'flipY', 'panel', 'tex', 'lift', 'dim'].map(n => [n, gl.getUniformLocation(program, n)]));
   const sampler = gl.createSampler(); // filtering without touching the camera texture itself
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(sampler, k, v);
-  return function quad(texture, corners, { panel = false, flipY = false } = {}) {
+  return function quad(texture, corners, { panel = false, flipY = false, dim = 1 } = {}) {
     gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.bindSampler(0, sampler);
     gl.uniform4fv(u.corner, corners.flat());
     gl.uniform1i(u.tex, 0); gl.uniform1i(u.panel, panel); gl.uniform1i(u.flipY, flipY);
+    gl.uniform1f(u.lift, LIGHT[prefs.light] ?? 0.7); gl.uniform1f(u.dim, dim);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindSampler(0, null);
   };
@@ -106,7 +109,7 @@ function textureFor(o) {
 }
 
 const drawList = cam => {
-  const list = [...run.world.items.values(), run.world.wheel].filter(o => o.open);
+  const list = [...run.world.visible(), ...(run.world.wheel.open ? [run.world.wheel] : [])];
   return list.sort((a, b) => S.toView(cam, a.pos)[2] - S.toView(cam, b.pos)[2]); // farthest first
 };
 
@@ -119,7 +122,7 @@ function drawEye(cam, camTexture, side, eyeCount, objects) {
   if (camTexture) {
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); // black border hides the system passthrough
     gl.disable(gl.BLEND);
-    quad(camTexture, full(map));
+    quad(camTexture, full(map), { dim: objects.some(o => o.big) ? 0.3 : 1 }); // lights down for the cinema
   }
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -131,6 +134,62 @@ function drawEye(cam, camTexture, side, eyeCount, objects) {
     });
     quad(textureFor(o), corners, { panel: true });
   }
+  if (!objects.some(o => o.big)) drawStrokes(cam, map, shift, w / H);
+}
+
+// ---------- air drawing: soft glowing ribbons through room-fixed points ----------
+const LVS = `#version 300 es
+in vec4 at; in vec4 ink; out vec4 v;
+void main() { v = ink; gl_Position = at; }`;
+const LFS = `#version 300 es
+precision mediump float; in vec4 v; out vec4 colour;
+void main() { float e = abs(v.a); float core = smoothstep(0.45, 0.2, e), glow = (1.0 - e) * 0.6;
+  float a = max(core, glow); colour = vec4(mix(v.rgb, vec3(1.0), core * 0.35) * a, a); }`;
+function makeLines(gl) {
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, LVS], [gl.FRAGMENT_SHADER, LFS]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(program, s);
+  }
+  gl.linkProgram(program);
+  const vao = gl.createVertexArray(), buffer = gl.createBuffer();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  for (const [name, offset] of [['at', 0], ['ink', 16]]) {
+    const i = gl.getAttribLocation(program, name);
+    gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, offset);
+  }
+  gl.bindVertexArray(null);
+  return data => {
+    gl.useProgram(program); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW);
+    gl.drawArrays(gl.TRIANGLES, 0, data.length / 8);
+    gl.bindVertexArray(null);
+  };
+}
+function drawStrokes(cam, map, shift, aspect) {
+  if (!air.strokes.length || !run.cam) return;
+  const data = [];
+  for (const { colour, width, points } of air.strokes) {
+    const rgb = [1, 3, 5].map(i => parseInt(colour.slice(i, i + 2), 16) / 255);
+    const clip = points.map(p => { const [x, y, w] = S.clip(cam, p, shift); return w > 0.1 ? [x * map.kx + map.ox * w, y * map.ky, w] : null; });
+    if (clip.length === 1) clip.push(clip[0] && [clip[0][0] + 0.004 * clip[0][2], clip[0][1], clip[0][2]]);
+    for (let i = 1; i < clip.length; i++) {
+      const a = clip[i - 1], b = clip[i];
+      if (!a || !b) continue;
+      let dx = (b[0] / b[2] - a[0] / a[2]) * aspect, dy = b[1] / b[2] - a[1] / a[2];
+      const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+      // half width shrinks with distance like any real object
+      const corner = (p, along, side) => {
+        const r = width * 1.6 * cam.proj[5] * map.ky / p[2];
+        data.push(p[0] + (-dy * side + dx * along) * r / aspect * p[2], p[1] + (dx * side + dy * along) * r * p[2], 0, p[2], ...rgb, side);
+      };
+      corner(a, -0.4, -1); corner(a, -0.4, 1); corner(b, 0.4, -1);
+      corner(b, 0.4, -1); corner(a, -0.4, 1); corner(b, 0.4, 1);
+    }
+  }
+  if (data.length) run.lines(data);
 }
 
 // ---------- YouTube: a real iframe, projected onto the screen's four world corners ----------
@@ -376,6 +435,8 @@ function onFrame(time, frame) {
 
   if (tracking === 'ok') {
     run.cam = S.copyCam(cam);
+    const map = S.eyeMap(innerWidth, { ...prefs, mono: eyes === 1 }, 0);
+    world.view.x = 1 / (cam.proj[0] * map.kx); world.view.y = 1 / (cam.proj[5] * map.ky);
     world.tick(cam, dt);
     syncAnchors(frame);
   } else run.cam = null;
@@ -387,6 +448,30 @@ function onFrame(time, frame) {
   drawDots();
   showSpeed(time);
   if (camTexture && tracking === 'ok') { collect(); capture(camTexture, view.camera, cam, time); }
+}
+
+// ---------- voice ----------
+function voice() {
+  const mine = run;
+  listen(words => { if (run === mine) command(words); }, note => { if (run === mine) say(note, 4000); });
+}
+export function command(words) {
+  const [act, kind, query] = parse(words), { world, cam } = run;
+  say(`“${words}”`, 3000);
+  if (!cam) return say('Waiting for tracking.', 3000);
+  const opened = k => world.items.get(k)?.open;
+  const show = k => { if (!opened(k)) world.open(k, cam); return world.items.get(k); };
+  if (act === 'open') show(kind);
+  else if (act === 'close') { if (opened(kind)) world.open(kind, cam); }
+  else if (act === 'closeall') [...world.items.values()].filter(o => o.open && PANELS[o.kind]).forEach(o => world.open(o.kind, cam));
+  else if (act === 'search') { show(kind); APPS[kind].search(query); APPS[kind].changed(); }
+  else if (act === 'big') { const all = world.visible().filter(o => PANELS[o.kind] && o.kind !== 'air'), o = all.find(o => o.big) || all.find(o => o.kind === 'youtube') || all.at(-1); if (o) { $('xrbar').classList.add('hide'); world.big(o, cam); } else say('Open a window first.', 3000); }
+  else if (act === 'bring') world.bring(cam);
+  else if (act === 'brighter' || act === 'dimmer') button(act);
+  else if (act === 'pause' || act === 'play') { state.playing = act === 'play'; state.version++; if (act === 'pause') radio.stop(); }
+  else if (act === 'undo') { air.press('undo'); }
+  else if (act === 'clear') { air.press('wipe'); }
+  else say(`I don't know “${words}”. Try “open maps” or “search YouTube for music”.`, 6000);
 }
 
 // ---------- speed readout ----------
@@ -406,6 +491,7 @@ function button(name) {
   if (name === 'exit') return run.session.end();
   if (!cam && (name === 'bring' || PANELS[name])) return say('Waiting for tracking. Move the phone slowly, then try again.', 3000);
   if (PANELS[name]) return world.open(name, cam);
+  if (name === 'voice') return voice();
   if (name === 'more') return $('xrbar').classList.toggle('all');
   if (name === 'bring') return world.bring(cam);
   if (name === 'paste') {
@@ -414,6 +500,7 @@ function button(name) {
   }
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   if (name === 'mode') prefs.mono = !prefs.mono;
+  if (name === 'brighter' || name === 'dimmer') { prefs.light = clamp(prefs.light + (name === 'brighter' ? 1 : -1), 0, LIGHT.length - 1); say(`Brightness ${prefs.light + 1} of ${LIGHT.length}`, 2000); }
   if (name === 'bones') prefs.lines = !prefs.lines;
   if (name === 'speed') prefs.speed = !prefs.speed;
   if (name === 'sharp') { prefs.sharp = !prefs.sharp; say(`${prefs.sharp ? 'Sharper' : 'Faster'} picture: exit and enter again to apply.`, 5000); }
@@ -422,7 +509,7 @@ function button(name) {
   if (name.startsWith('gap')) prefs.gap = clamp(prefs.gap + (name.endsWith('+') ? 8 : -8), -200, 200);
   savePrefs();
 }
-const WHEEL = { 'One / two eyes': 'mode', Smaller: 'size-', Bigger: 'size+', Closer: 'gap-', Apart: 'gap+', 'Hand lines': 'bones', Exit: 'exit' };
+const WHEEL = { 'One / two eyes': 'mode', Smaller: 'size-', Bigger: 'size+', Closer: 'gap-', Apart: 'gap+', 'Hand lines': 'bones', Exit: 'exit', Voice: 'voice', Brighter: 'brighter', Dimmer: 'dimmer' };
 
 export async function start({ link, onExit }) {
   loadPrefs();
@@ -453,7 +540,7 @@ export async function start({ link, onExit }) {
 
     const world = createWorld({ click, act: name => WHEEL[name] && button(WHEEL[name]), onBegin: () => say('') });
     run = {
-      session, gl, layer, refSpace, world, eyes, eyeCount: 0, quad: makeRenderer(gl),
+      session, gl, layer, refSpace, world, eyes, eyeCount: 0, quad: makeRenderer(gl), lines: makeLines(gl),
       binding: window.XRWebGLBinding ? new XRWebGLBinding(session, gl) : null,
       surfaces: new Map(), anchors: new Map(), grab: { last: 0 }, reader: makeHandReader(),
       tracking: 'starting', detectMs: 50, lagMs: 0, hands: 0, frames: 0, since: 0, sample: 0, lastSeen: 0, time: 0, started: performance.now(), cam: null

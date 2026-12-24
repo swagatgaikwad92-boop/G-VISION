@@ -2,13 +2,13 @@
 import { COLOURS } from './paint.js';
 import { APPS } from './webapps.js';
 const r = (k, x, y, w, h, label) => ({ k, x, y, w, h, label });
-const head = [r('bar', 16, 14, 470, 58), r('smaller', 496, 14, 66, 58, '−'), r('bigger', 569, 14, 66, 58, '+'), r('close', 642, 14, 62, 58)];
+const head = [r('bar', 16, 14, 397, 58), r('big', 423, 14, 66, 58, '⤢'), r('smaller', 496, 14, 66, 58, '−'), r('bigger', 569, 14, 66, 58, '+'), r('close', 642, 14, 62, 58)];
 const tool = (k, col, row, span = 1) => r(k, 16 + col * 86, 478 + row * 62, span * 86 - 8, 54);
 // every window is a card with a white grab bar floating under it
 const panel = (card, metres, title, regions) => ({ w: 720, card, h: card + 56, metres, title, regions: [...head, ...regions, { ...r('bar', 210, card + 6, 300, 46), pill: true }] });
 // app windows change their buttons as you use them
-const live = app => ({ w: 720, card: 700, h: 756, metres: app.metres, title: app.title,
-  get regions() { return [...head, ...app.regions, { ...r('bar', 210, 706, 300, 46), pill: true }]; } });
+const live = app => { const card = app.card || 700; return { w: 720, card, h: card + 56, metres: app.metres, title: app.title,
+  get regions() { return [...head, ...app.regions, { ...r('bar', 210, card + 6, 300, 46), pill: true }]; } }; };
 const keys = (row, y, x, w = 68) => [...row].map((k, i) => r(k, x + i * (w + 1.5), y, w - 5, 62));
 
 export const PANELS = {
@@ -35,10 +35,10 @@ export const regionAt = (kind, u, v) => {
 };
 
 export const MENUS = {
-  main: ['YouTube', 'Wiki', 'Maps', 'Weather', 'Radio', 'Photos', 'Paint', 'More'],
-  more: ['Notes', 'Calc', 'Clock', 'Recenter', 'Settings', 'Exit', 'Back'],
-  settings: ['One / two eyes', 'Smaller', 'Bigger', 'Closer', 'Apart', 'Hand lines', 'Back']
+  main: ['YouTube', 'Wiki', 'Maps', 'Weather', 'Radio', 'Photos', 'Paint', 'Air Draw', 'Voice', 'Notes', 'Recenter', 'More'],
+  more: ['Calc', 'Clock', 'Settings', 'Exit', 'Back'],
+  settings: ['Brighter', 'Dimmer', 'One / two eyes', 'Smaller', 'Bigger', 'Closer', 'Apart', 'Hand lines', 'Back']
 };
-export const APP_KINDS = { YouTube: 'youtube', Wiki: 'wiki', Maps: 'maps', Weather: 'weather', Radio: 'radio', Photos: 'photos', Paint: 'paint', Clock: 'clock', Calc: 'calc', Notes: 'notes' };
+export const APP_KINDS = { YouTube: 'youtube', Wiki: 'wiki', Maps: 'maps', Weather: 'weather', Radio: 'radio', Photos: 'photos', Paint: 'paint', 'Air Draw': 'air', Clock: 'clock', Calc: 'calc', Notes: 'notes' };
 // Home grid: items in the menu's own 0..1 square
-export const wheelSpots = page => MENUS[page].map((name, i) => ({ name, u: 0.14 + (i % 4) * 0.24, v: i < 4 ? 0.39 : 0.66, r: 0.12 }));
+export const wheelSpots = page => MENUS[page].map((name, i) => ({ name, u: 0.14 + (i % 4) * 0.24, v: 0.333 + Math.floor(i / 4) * 0.224, r: 0.11 }));

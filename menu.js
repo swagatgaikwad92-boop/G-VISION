@@ -1,7 +1,7 @@
 // All five fingertips together opens a round menu. Point to hover, quick pinch to select.
 import { MENUS as ALL } from './layout.js';
 // the room-locked apps exist only in spatial mode
-const MENUS = { main: ['YouTube', 'Paint', 'Recenter', 'Settings', 'Exit'], settings: ALL.settings.filter(n => n !== 'Hand lines') };
+const MENUS = { main: ['YouTube', 'Paint', 'Recenter', 'Settings', 'Exit'], settings: ALL.settings.filter(n => !['Hand lines', 'Brighter', 'Dimmer'].includes(n)) };
 let page = null, centre = { x: .5, y: .5 }, since = 0, latched = false, progress = 0;
 let hover = null, pressed = null, pressedAt = 0, pinched = false, armed = false;
 let lastBunch = 0;

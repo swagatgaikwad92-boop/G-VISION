@@ -5,6 +5,7 @@ import * as paint from './windows.js';
 import * as xr from './xr.js';
 import { youtube } from './webapps.js';
 import * as photoStore from './store.js';
+import { supported as voiceSupported } from './voice.js';
 import { loadTracker, delegate, TIPS, OneEuro } from './hands.js';
 
 const $ = id => document.getElementById(id);
@@ -282,3 +283,11 @@ $('photos').onchange = async () => {
 };
 $('nophotos').onclick = async () => { if (confirm('Remove all photos from G-VISION? Your gallery is not touched.')) { await photoStore.clear(); countPhotos(); } };
 countPhotos();
+
+// ask for the microphone here, where a permission prompt can be answered
+$('mic').onclick = async () => {
+  try {
+    (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop());
+    $('mic').textContent = voiceSupported ? '🎤 Voice allowed' : 'Voice is not supported in this browser';
+  } catch { $('mic').textContent = 'Microphone was not allowed'; }
+};
