@@ -107,6 +107,11 @@ jobs:
             }
           }
           EOF
+      - name: Add icon
+        run: |
+          mkdir -p apk/app/src/main/res/drawable-nodpi
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/icon-512.png" -o apk/app/src/main/res/drawable-nodpi/icon.png
+          sed -i 's|<application |<application android:icon="@drawable/icon" |' apk/app/src/main/AndroidManifest.xml
       - name: Build
         run: cd apk && gradle assembleDebug
       - uses: actions/upload-artifact@v4
